@@ -1,0 +1,129 @@
+# Golden Dragon Trading Bot - Git Ignore File
+# Security sensitive files and build artifacts
+
+# Security Configuration (NEVER commit with real credentials)
+security.properties
+*.enc
+*.jceks
+keystore.*
+credentials.*
+security-audit*.log
+
+# API Keys and Tokens
+*.token
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Environment Configuration with sensitive data
+.env
+.env.local
+.env.development
+.env.production
+
+# Java build artifacts
+target/
+build/
+out/
+bin/
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Logs
+logs/
+*.log
+*.log.*
+logback.*
+application.log
+security-audit.log
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.h2.db
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Test data and reports
+test-results/
+coverage/
+*.coverage
+*.exec
+jacoco/
+test-output/
+
+# Application specific
+user-data/
+cache/
+workspace/
+data/
+backup/
+
+# Docker volumes (may contain sensitive data)
+docker-data/
+volumes/
+
+# Monitoring data
+prometheus-data/
+grafana-data/
+metrics/
+
+# Performance profiling
+*.prof
+*.hprof
+*.dump
+
+# OS generated files
+.CREATION_DATE
+Icon?
+
+# Secrets and certificates (development only)
+*.crt
+*.key
+*.p12
+*.pfx
+keystore/
+truststore/
+
+# Configuration overrides
+application-override.properties
+application-local.properties
+
+# Backup files
+*.bak
+*.backup
+*.old

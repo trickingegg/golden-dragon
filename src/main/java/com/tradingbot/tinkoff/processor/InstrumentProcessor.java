@@ -6,6 +6,13 @@ import com.tradingbot.tinkoff.model.TradingSignal;
 import com.tradingbot.tinkoff.risk.RiskManager;
 import com.tradingbot.tinkoff.strategy.MultiStrategyManager;
 import com.tradingbot.tinkoff.tracking.SignalTracker;
+
+// AI Trading System Imports
+import com.tradingbot.tinkoff.ai.AITradingEngine;
+import com.tradingbot.tinkoff.ai.InstrumentAIState;
+import com.tradingbot.tinkoff.ai.TradingDecision;
+import com.tradingbot.tinkoff.ai.AITradingPerformance;
+import java.util.Map;
 import javafx.collections.ObservableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +55,12 @@ public class InstrumentProcessor {
     private final Consumer<String> loggerCallback;
     private final ObservableList<TradingSignal> signalsList;
 
+    // AI Trading System components
+    private AITradingEngine aiTradingEngine;
+    private Map<String, InstrumentAIState> aiInstrumentStates;
+    private Map<String, AITradingPerformance> aiPerformanceByInstrument;
+    private boolean aiIntegrationEnabled = false;
+
     private MarketDataSubscriptionService marketDataSubscription;
     private ScheduledExecutorService strategyExecutor;
     private Instant lastSignalTimestamp;
@@ -59,12 +72,33 @@ public class InstrumentProcessor {
                                Consumer<String> loggerCallback,
                                ObservableList<TradingSignal> signalsList,
                                List<String> enabledStrategies) {
+        this(instrument, apiConnector, signalTracker, backgroundExecutor, loggerCallback, signalsList,
+             enabledStrategies, null, null, null, false);
+    }
+
+    public InstrumentProcessor(TradableInstrument instrument,
+                               TinkoffApiConnector apiConnector,
+                               SignalTracker signalTracker,
+                               ExecutorService backgroundExecutor,
+                               Consumer<String> loggerCallback,
+                               ObservableList<TradingSignal> signalsList,
+                               List<String> enabledStrategies,
+                               AITradingEngine aiTradingEngine,
+                               Map<String, InstrumentAIState> aiInstrumentStates,
+                               Map<String, AITradingPerformance> aiPerformanceByInstrument,
+                               boolean aiIntegrationEnabled) {
         this.instrument = instrument;
         this.apiConnector = apiConnector;
         this.signalTracker = signalTracker;
         this.backgroundExecutor = backgroundExecutor;
         this.loggerCallback = loggerCallback;
         this.signalsList = signalsList;
+
+        // AI Trading System components
+        this.aiTradingEngine = aiTradingEngine;
+        this.aiInstrumentStates = aiInstrumentStates;
+        this.aiPerformanceByInstrument = aiPerformanceByInstrument;
+        this.aiIntegrationEnabled = aiIntegrationEnabled;
 
         this.barSeries = new BaseBarSeriesBuilder().withName(instrument.identifier()).build();
         this.strategyManager = new MultiStrategyManager(barSeries, enabledStrategies);
@@ -76,6 +110,153 @@ public class InstrumentProcessor {
                 new BigDecimal("0.001"), // Минимальное расстояние стоп-лосса (например, 0.1%)
                 apiConnector // Передаем TinkoffApiConnector
         );
+
+        // Initialize AI state for this instrument if AI is enabled
+        if (aiIntegrationEnabled && aiInstrumentStates != null && aiTradingEngine != null) {
+            initializeAIState();
+        }
+    }
+
+    /**
+     * Initialize AI state for this instrument
+     */
+    private void initializeAIState() {
+        try {
+            InstrumentAIState aiState = InstrumentAIState.create(
+                instrument,
+                strategyManager,
+                aiTradingEngine.getConfig()
+            );
+            aiInstrumentStates.put(instrument.identifier(), aiState);
+            log(String.format("🤖 [%s] AI-состояние инициализировано", instrument.name()));
+        } catch (Exception e) {
+            logger.error("Error initializing AI state for {}", instrument.name(), e);
+        }
+    }
+
+    /**
+     * Enable AI integration for this processor
+     */
+    public void enableAIIntegration(AITradingEngine aiTradingEngine,
+                                  Map<String, InstrumentAIState> aiInstrumentStates,
+                                  Map<String, AITradingPerformance> aiPerformanceByInstrument) {
+        this.aiTradingEngine = aiTradingEngine;
+        this.aiInstrumentStates = aiInstrumentStates;
+        this.aiPerformanceByInstrument = aiPerformanceByInstrument;
+        this.aiIntegrationEnabled = true;
+
+        if (aiInstrumentStates != null && !aiInstrumentStates.containsKey(instrument.identifier())) {
+            initializeAIState();
+        }
+
+        log(String.format("🤖 [%s] AI-интеграция включена", instrument.name()));
+    }
+
+    /**
+     * Process AI decision for this instrument
+     */
+    public void processAIDecision(TradingDecision aiDecision) {
+        if (!aiIntegrationEnabled || aiDecision == null || aiTradingEngine == null) {
+            return;
+        }
+
+        try {
+            log(String.format("🤖 [%s] AI-решение: %s (уверенность: %.1f%%)",
+                instrument.name(), aiDecision.getAction(), aiDecision.getConfidence() * 100));
+
+            // Convert AI decision to trading signal
+            TradingSignal aiSignal = convertAIDecisionToSignal(aiDecision);
+            if (aiSignal != null) {
+                // Validate with risk manager
+                ru.tinkoff.piapi.core.models.Portfolio currentPortfolio = apiConnector.getPortfolio().join();
+                Map<String, BigDecimal> availableBalances = new HashMap<>();
+                if (currentPortfolio.getTotalAmountCurrencies() != null) {
+                    availableBalances.put(instrument.currency(), TinkoffApiConnector.moneyToBigDecimal(currentPortfolio.getTotalAmountCurrencies()));
+                }
+
+                RiskManager.ValidationResult validation = riskManager.validateSignal(
+                        instrument, aiSignal, currentPortfolio, availableBalances, null);
+
+                if (validation.isValid()) {
+                    signalTracker.trackSignal(aiSignal);
+                    signalsList.add(0, aiSignal);
+                    executeTrade(aiSignal, validation.getLots());
+                    log(String.format("✅ [%s] AI-сигнал исполнен: %s", instrument.name(), aiSignal.getSignalType()));
+                } else {
+                    log(String.format("⚠️ [%s] AI-сигнал отклонен риск-менеджером: %s", instrument.name(), validation.getMessage()));
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error processing AI decision for {}", instrument.name(), e);
+        }
+    }
+
+    /**
+     * Convert AI decision to trading signal
+     */
+    private TradingSignal convertAIDecisionToSignal(TradingDecision aiDecision) {
+        try {
+            TradingSignal.SignalType signalType;
+            switch (aiDecision.getAction()) {
+                case ENTER_LONG:
+                    signalType = TradingSignal.SignalType.BUY;
+                    break;
+                case ENTER_SHORT:
+                    signalType = TradingSignal.SignalType.SELL;
+                    break;
+                case EXIT_LONG:
+                    signalType = TradingSignal.SignalType.SELL;
+                    break;
+                case EXIT_SHORT:
+                    signalType = TradingSignal.SignalType.BUY;
+                    break;
+                default:
+                    logger.warn("Unsupported AI action: {}", aiDecision.getAction());
+                    return null;
+            }
+
+            // Get current price from bar series
+            BigDecimal currentPrice = null;
+            if (barSeries != null && !barSeries.isEmpty()) {
+                currentPrice = BigDecimal.valueOf(barSeries.getLastBar().getClosePrice().doubleValue());
+            }
+
+            // Create trading signal with AI metadata
+            return new TradingSignal(
+                instrument,
+                signalType,
+                currentPrice,
+                BigDecimal.ZERO, // Stop loss will be calculated by risk manager
+                aiDecision.getConfidence(),
+                aiDecision.getStrategyUsed() != null ? aiDecision.getStrategyUsed() : "AI_Ensemble",
+                aiDecision.getReason(),
+                System.currentTimeMillis()
+            );
+        } catch (Exception e) {
+            logger.error("Error converting AI decision to signal for {}", instrument.name(), e);
+            return null;
+        }
+    }
+
+    /**
+     * Update AI state with new market data
+     */
+    private void updateAIState() {
+        if (!aiIntegrationEnabled || aiInstrumentStates == null) {
+            return;
+        }
+
+        try {
+            InstrumentAIState aiState = aiInstrumentStates.get(instrument.identifier());
+            if (aiState != null && barSeries != null && !barSeries.isEmpty()) {
+                // Update AI state with latest market data
+                // This would typically be called when new candles arrive
+                // For now, just record that we received new data
+                log(String.format("📊 [%s] Данные обновлены для AI-анализа", instrument.name()));
+            }
+        } catch (Exception e) {
+            logger.error("Error updating AI state for {}", instrument.name(), e);
+        }
     }
 
     /**
@@ -160,6 +341,10 @@ public class InstrumentProcessor {
             }
 
             signalTracker.updatePrice(instrument.identifier(), close);
+
+            // Update AI state with new market data
+            updateAIState();
+
             log(String.format("📈 [%s] Свеча: %s | Баров: %d", instrument.name(), close, barSeries.getBarCount()));
         } catch (Exception e) {
             logger.error(String.format("❌ [%s] Ошибка обработки свечи", instrument.name()), e);

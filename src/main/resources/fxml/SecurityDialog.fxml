@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.Font?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      spacing="15" alignment="CENTER_LEFT" maxWidth="600" minHeight="400"
+      style="-fx-background-color: #f5f5f5; -fx-border-color: #cccccc; -fx-border-radius: 8; -fx-padding: 20;">
+
+    <Label text="Управление безопасностью" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #333333;">
+        <VBox.margin>
+            <Insets top="10" bottom="20"/>
+        </VBox.margin>
+    </Label>
+
+    <!-- Статус безопасности -->
+    <GridPane hgap="15" vgap="10">
+        <Label text="Текущий статус:" style="-fx-font-weight: bold;" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+        <Label fx:id="securityStatusValue" text="Загрузка..." style="-fx-text-fill: #1976d2;" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+        <Label text="Время последней активности:" style="-fx-font-weight: bold;" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+        <Label fx:id="lastActivityValue" text="Нет данных" style="-fx-text-fill: #666666;" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+    </GridPane>
+
+    <Separator style="-fx-background-color: #dddddd;"/>
+
+    <!-- Управление токенами -->
+    <VBox spacing="10">
+        <Label text="Управление токенами API" style="-fx-font-weight: bold; -fx-font-size: 16px;"/>
+
+        <GridPane hgap="10" vgap="10">
+            <Label text="Токен Tinkoff API:" style="-fx-font-weight: normal;" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <PasswordField fx:id="tokenField" promptText="Введите новый токен" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+            <Button text="Обновить токен" onAction="#handleUpdateToken" GridPane.columnIndex="2" GridPane.rowIndex="0"/>
+        </GridPane>
+
+        <Label fx:id="tokenStatus" text="Статус: Не сохранен" style="-fx-text-fill: #f57c00; -fx-font-size: 12px;"/>
+    </VBox>
+
+    <Separator style="-fx-background-color: #dddddd;"/>
+
+    <!-- Управление паролем -->
+    <VBox spacing="10">
+        <Label text="Управление мастер-паролем" style="-fx-font-weight: bold; -fx-font-size: 16px;"/>
+
+        <GridPane hgap="10" vgap="10">
+            <Label text="Текущий пароль:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <PasswordField fx:id="currentPasswordField" promptText="Введите текущий пароль" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+            <Label text="Новый пароль:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <PasswordField fx:id="newPasswordField" promptText="Введите новый пароль" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+            <Label text="Подтвердите пароль:" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+            <PasswordField fx:id="confirmPasswordField" promptText="Подтвердите новый пароль" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+            <Button text="Изменить пароль" onAction="#handleChangePassword" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+        </GridPane>
+
+        <Label fx:id="passwordStatus" text="" style="-fx-text-fill: #666666; -fx-font-size: 12px;"/>
+    </VBox>
+
+    <Separator style="-fx-background-color: #dddddd;"/>
+
+    <!-- Настройки безопасности -->
+    <VBox spacing="10">
+        <Label text="Настройки безопасности" style="-fx-font-weight: bold; -fx-font-size: 16px;"/>
+
+        <GridPane hgap="15" vgap="10">
+            <Label text="Автоблокировка (мин):" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+            <TextField fx:id="autoLockField" text="30" prefWidth="80" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+            <Label text="Макс. неудачных попыток:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+            <TextField fx:id="maxAttemptsField" text="5" prefWidth="80" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+            <CheckBox fx:id="auditLoggingCheck" text="Вести журнал безопасности" selected="true" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+        </GridPane>
+
+        <Button text="Сохранить настройки" onAction="#handleSaveSettings"/>
+    </VBox>
+
+    <Separator style="-fx-background-color: #dddddd;"/>
+
+    <!-- Журнал безопасности -->
+    <VBox spacing="10">
+        <Label text="Последние события безопасности" style="-fx-font-weight: bold; -fx-font-size: 16px;"/>
+
+        <ListView fx:id="securityLogList" prefHeight="120" style="-fx-background-color: white; -fx-border-color: #cccccc;"/>
+    </VBox>
+
+    <!-- Кнопки управления -->
+    <HBox spacing="15" alignment="CENTER_RIGHT">
+        <Button text="Заблокировать" onAction="#handleLock" style="-fx-background-color: #f57c00; -fx-text-fill: white;"/>
+        <Button text="Разблокировать" onAction="#handleUnlock" style="-fx-background-color: #2e7d32; -fx-text-fill: white;"/>
+        <Button text="Очистить лог" onAction="#handleClearLog" style="-fx-background-color: #757575; -fx-text-fill: white;"/>
+    </HBox>
+
+    <VBox.margin>
+        <Insets bottom="20"/>
+    </VBox.margin>
+</VBox>

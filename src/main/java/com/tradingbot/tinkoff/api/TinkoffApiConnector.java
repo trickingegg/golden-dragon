@@ -2,6 +2,8 @@ package com.tradingbot.tinkoff.api;
 
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import com.tradingbot.tinkoff.model.OrderInfo;
+import com.tradingbot.tinkoff.security.EncryptedCredentialManager;
+import com.tradingbot.tinkoff.security.SecurityConfig;
 import lombok.Getter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +11,8 @@ import ru.tinkoff.piapi.contract.v1.*;
 import ru.tinkoff.piapi.core.InvestApi;
 import ru.tinkoff.piapi.core.stream.MarketDataSubscriptionService;
 import ru.tinkoff.piapi.core.stream.StreamProcessor;
+
+import java.util.Arrays;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,10 +42,12 @@ import java.net.InetSocketAddress;
  */
 public class TinkoffApiConnector {
     private static final Logger logger = LoggerFactory.getLogger(TinkoffApiConnector.class);
+    private static final String API_TOKEN_KEY = "tinkoff.api.token";
 
     private final InvestApi api;
     private final ExecutorService executorService;
     private final boolean sandboxMode;
+    private final EncryptedCredentialManager credentialManager;
 
     /**
      * -- GETTER --
@@ -85,8 +91,17 @@ public class TinkoffApiConnector {
         logger.info("✅ Загружено {} активных инструментов.", allInstruments.size());
         return allInstruments;
     }
+    /**
+     * @deprecated Use {@link #TinkoffApiConnector(EncryptedCredentialManager, boolean)} instead
+     */
+    @Deprecated
     public TinkoffApiConnector(String token, boolean sandboxMode) {
+        this(createCredentialManagerFromToken(token), sandboxMode);
+    }
+
+    public TinkoffApiConnector(EncryptedCredentialManager credentialManager, boolean sandboxMode) {
         this.sandboxMode = sandboxMode;
+        this.credentialManager = credentialManager;
 
         try {
             // Принудительные системные настройки для устойчивого подключения
@@ -99,6 +114,10 @@ public class TinkoffApiConnector {
             System.setProperty("io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder.maxInboundMessageSize", "1048576");
 
             logger.info("🔧 Применены системные настройки для стабильного подключения");
+
+            // Получаем токен через безопасный менеджер учетных данных
+            String token = getSecureApiToken();
+            validateApiToken(token);
 
             // Создаем API клиент с правильной конфигурацией
             if (sandboxMode) {
@@ -120,6 +139,129 @@ public class TinkoffApiConnector {
             logger.error("❌ Критическая ошибка инициализации API", e);
             throw new RuntimeException("Не удалось создать API коннектор: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Creates an EncryptedCredentialManager from a legacy token parameter.
+     * This method is for backward compatibility only.
+     */
+    private static EncryptedCredentialManager createCredentialManagerFromToken(String token) {
+        try {
+            SecurityConfig config = SecurityConfig.createDevelopmentConfig();
+            EncryptedCredentialManager manager = new EncryptedCredentialManager();
+
+            // Generate a temporary secure password
+            char[] tempPassword = generateSecurePassword();
+            manager.initialize(tempPassword);
+
+            // Store the token
+            manager.storeCredential(API_TOKEN_KEY, token);
+
+            return manager;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to create credential manager from token", e);
+        }
+    }
+
+    /**
+     * Retrieves the API token securely from the credential manager.
+     */
+    private String getSecureApiToken() {
+        try {
+            String token = credentialManager.retrieveCredential(API_TOKEN_KEY);
+            if (token == null || token.trim().isEmpty()) {
+                throw new SecurityException("API token not found in secure storage. Please configure the token first.");
+            }
+            return token.trim();
+        } catch (Exception e) {
+            logger.error("❌ Failed to retrieve API token from secure storage", e);
+            throw new SecurityException("Failed to retrieve API token from secure storage", e);
+        }
+    }
+
+    /**
+     * Validates the API token format and basic requirements.
+     */
+    private void validateApiToken(String token) {
+        if (token == null || token.trim().isEmpty()) {
+            throw new SecurityException("API token cannot be null or empty");
+        }
+
+        String trimmedToken = token.trim();
+
+        // Basic format validation
+        if (trimmedToken.length() < 20) {
+            throw new SecurityException("API token appears to be too short. Please verify the token is correct.");
+        }
+
+        // Check for common placeholder values
+        if (trimmedToken.toLowerCase().contains("your_token") ||
+            trimmedToken.toLowerCase().contains("placeholder") ||
+            trimmedToken.toLowerCase().contains("example")) {
+            throw new SecurityException("API token appears to be a placeholder. Please set a real token.");
+        }
+
+        logger.info("✅ API token validated successfully");
+    }
+
+    /**
+     * Generates a secure temporary password for backward compatibility.
+     */
+    private static char[] generateSecurePassword() {
+        byte[] randomBytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(randomBytes);
+        return java.util.Base64.getEncoder().encodeToString(randomBytes).toCharArray();
+    }
+
+    /**
+     * Stores a new API token securely.
+     */
+    public void storeApiToken(String token) {
+        try {
+            validateApiToken(token);
+            credentialManager.storeCredential(API_TOKEN_KEY, token);
+            logger.info("✅ API token stored securely");
+        } catch (Exception e) {
+            logger.error("❌ Failed to store API token", e);
+            throw new SecurityException("Failed to store API token", e);
+        }
+    }
+
+    /**
+     * Updates the API token (replaces existing one).
+     */
+    public void updateApiToken(String newToken) {
+        try {
+            validateApiToken(newToken);
+
+            // Delete existing token if it exists
+            if (credentialManager.hasCredential(API_TOKEN_KEY)) {
+                credentialManager.deleteCredential(API_TOKEN_KEY);
+            }
+
+            // Store new token
+            storeApiToken(newToken);
+
+            logger.info("✅ API token updated successfully");
+        } catch (Exception e) {
+            logger.error("❌ Failed to update API token", e);
+            throw new SecurityException("Failed to update API token", e);
+        }
+    }
+
+    /**
+     * Checks if the credential manager is locked.
+     */
+    public boolean isCredentialsLocked() {
+        return credentialManager.isLocked();
+    }
+
+    /**
+     * Locks the credential manager.
+     */
+    public void lockCredentials() {
+        credentialManager.lock();
+        logger.info("🔒 Credentials locked");
     }
 
     /**
@@ -549,6 +691,11 @@ public class TinkoffApiConnector {
 
             if (executorService != null && !executorService.isShutdown()) {
                 executorService.shutdownNow();
+            }
+
+            // Lock credentials to ensure secure cleanup
+            if (credentialManager != null) {
+                credentialManager.lock();
             }
 
             isConnected = false;

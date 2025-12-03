@@ -5,6 +5,11 @@ import com.tradingbot.tinkoff.model.OrderInfo;
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import com.tradingbot.tinkoff.model.TradingSignal;
 import com.tradingbot.tinkoff.monitoring.ApiUsageMonitor;
+import com.tradingbot.tinkoff.monitoring.SystemHealthMonitor;
+import com.tradingbot.tinkoff.monitoring.AlertManager;
+import com.tradingbot.tinkoff.monitoring.MetricsCollector;
+import com.tradingbot.tinkoff.security.EncryptedCredentialManager;
+import com.tradingbot.tinkoff.security.SecurityConfig;
 import com.tradingbot.tinkoff.processor.InstrumentProcessor;
 import com.tradingbot.tinkoff.strategy.MultiStrategyManager;
 import org.ta4j.core.BaseBarSeriesBuilder;
@@ -18,6 +23,8 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+
+import java.util.Arrays;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +51,15 @@ import java.time.Instant;
 import com.tradingbot.tinkoff.model.TrackedPosition;
 // import com.tradingbot.tinkoff.strategy.MultiStrategyManager; // Этот импорт уже есть
 // import com.tradingbot.tinkoff.strategy.BaseBarSeriesBuilder; // Этот импорт уже есть
+
+// AI Trading System Imports
+import com.tradingbot.tinkoff.ai.AITradingEngine;
+import com.tradingbot.tinkoff.ai.AITradingConfig;
+import com.tradingbot.tinkoff.ai.TradingDecision;
+import com.tradingbot.tinkoff.ai.InstrumentAIState;
+import com.tradingbot.tinkoff.ai.AITradingPerformance;
+import com.tradingbot.tinkoff.ai.PerformanceMonitor;
+import com.tradingbot.tinkoff.ai.RiskProtector;
 
 public class MainController {
     private static final Logger logger = LoggerFactory.getLogger(MainController.class);
@@ -98,6 +114,37 @@ public class MainController {
 
     @FXML private ListView<String> strategyListView; // ИЗМЕНЕНО: CheckListView -> ListView
 
+    // Security and monitoring UI elements
+    @FXML private Label securityStatusLabel;
+    @FXML private Button manageSecurityButton;
+    @FXML private Label systemHealthLabel;
+    @FXML private Label apiStatusLabel;
+    @FXML private Button showMetricsButton;
+    @FXML private Button refreshStatusButton;
+
+    // AI Trading System UI elements
+    @FXML private Label aiStatusIndicator;
+    @FXML private Button aiToggleMasterButton;
+    @FXML private Button aiConfigButton;
+    @FXML private Button aiPerformanceButton;
+    @FXML private Button aiRiskManagementButton;
+    @FXML private Label aiDecisionConfidenceLabel;
+    @FXML private Label aiActiveStrategiesLabel;
+    @FXML private Label aiRiskStatusLabel;
+    @FXML private ProgressBar aiConfidenceProgressBar;
+    @FXML private TableView<TradingDecision> aiDecisionsTable;
+    @FXML private TableColumn<TradingDecision, String> aiDecisionInstrumentColumn;
+    @FXML private TableColumn<TradingDecision, String> aiDecisionActionColumn;
+    @FXML private TableColumn<TradingDecision, String> aiDecisionConfidenceColumn;
+    @FXML private TableColumn<TradingDecision, String> aiDecisionReasonColumn;
+    @FXML private TableColumn<TradingDecision, String> aiDecisionTimeColumn;
+    @FXML private ListView<String> aiActivityLog;
+    @FXML private TabPane aiTabPane;
+    @FXML private Tab aiOverviewTab;
+    @FXML private Tab aiDecisionsTab;
+    @FXML private Tab aiPerformanceTab;
+    @FXML private Tab aiRiskTab;
+
     private final ObservableList<TrackedPosition> openPositions = FXCollections.observableArrayList();
     private final ObservableList<TradableInstrument> favoriteInstruments = FXCollections.observableArrayList(); // <<-- ДОБАВЛЕНО
 
@@ -107,6 +154,23 @@ public class MainController {
     private SignalTracker signalTracker;
     private ApiUsageMonitor apiMonitor;
     private MultiStrategyManager multiStrategyManager; // <<-- ДОБАВЛЕНО
+
+    // Security and monitoring components
+    private EncryptedCredentialManager credentialManager;
+    private SystemHealthMonitor systemHealthMonitor;
+    private AlertManager alertManager;
+    private MetricsCollector metricsCollector;
+
+    // AI Trading System components
+    private AITradingEngine aiTradingEngine;
+    private AITradingConfig aiTradingConfig;
+    private PerformanceMonitor aiPerformanceMonitor;
+    private RiskProtector aiRiskProtector;
+    private volatile boolean aiMasterModeEnabled = false;
+    private final Map<String, InstrumentAIState> aiInstrumentStates = new ConcurrentHashMap<>();
+    private final Map<String, AITradingPerformance> aiPerformanceByInstrument = new ConcurrentHashMap<>();
+    private final ObservableList<TradingDecision> aiDecisions = FXCollections.observableArrayList();
+    private final ObservableList<String> aiActivityLogs = FXCollections.observableArrayList();
 
     // Карта для хранения активных обработчиков инструментов
     private final Map<String, InstrumentProcessor> activeProcessors = new ConcurrentHashMap<>();
@@ -127,6 +191,56 @@ public class MainController {
     @FXML
     public void initialize() {
         logger.info("🔧 Инициализация UI...");
+
+        try {
+            initializeSecurityAndMonitoring();
+            initializeAITradingSystem();
+            initializeUI();
+            initializeTables();
+            initializeAITables();
+            logger.info("✅ UI, AI и системы мониторинга инициализированы.");
+        } catch (Exception e) {
+            handleInitializationError("Ошибка инициализации приложения", e);
+        }
+    }
+
+    private void initializeSecurityAndMonitoring() {
+        try {
+            // Initialize security components
+            credentialManager = new EncryptedCredentialManager();
+
+            // Initialize monitoring components
+            systemHealthMonitor = new SystemHealthMonitor();
+            systemHealthMonitor.start();
+
+            alertManager = new AlertManager();
+            metricsCollector = new MetricsCollector();
+
+            logger.info("✅ Системы безопасности и мониторинга инициализированы");
+        } catch (Exception e) {
+            logger.error("Ошибка инициализации систем безопасности и мониторинга", e);
+            throw new RuntimeException("Не удалось инициализировать системы безопасности и мониторинга", e);
+        }
+    }
+
+    private void initializeAITradingSystem() {
+        try {
+            // Initialize AI configuration with balanced preset
+            aiTradingConfig = AITradingConfig.balanced();
+
+            // Initialize AI components
+            aiPerformanceMonitor = new PerformanceMonitor(aiTradingConfig, metricsCollector);
+            aiRiskProtector = new RiskProtector(aiTradingConfig, metricsCollector);
+
+            // AI trading engine will be initialized after API connection
+            logger.info("✅ Система AI-трейдинга инициализирована");
+        } catch (Exception e) {
+            logger.error("Ошибка инициализации AI-трейдинга", e);
+            throw new RuntimeException("Не удалось инициализировать AI-трейдинг", e);
+        }
+    }
+
+    private void initializeUI() {
         connectButton.setDisable(false);
         startButton.setDisable(true);
         stopButton.setDisable(true);
@@ -138,34 +252,103 @@ public class MainController {
         ));
         intervalChoiceBox.setValue(CandleInterval.CANDLE_INTERVAL_1_MIN);
 
-        // <<-- ВАЖНО: Разрешаем множественный выбор в ListView
+        // Разрешаем множественный выбор в ListView
         instrumentListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
-        // <<-- ДОБАВЛЕНО: Настройка избранных инструментов
+        // Настройка избранных инструментов
         favoriteInstrumentListView.setItems(favoriteInstruments);
         favoriteInstrumentListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
-        // Инициализация CheckListView для стратегий
-        // Примечание: MultiStrategyManager требует BarSeries, которую мы получим только при запуске InstrumentProcessor.
-        // Поэтому пока будем использовать заглушку или инициализировать его позже.
-        // Для получения имен стратегий без BarSeries, возможно, потребуется модифицировать MultiStrategyManager
-        // Или передать пустую BarSeries для инициализации, если она не используется сразу.
-
-        // Временно создадим MultiStrategyManager с пустой BarSeries для получения имен стратегий
-        // Предполагается, что getStrategyNames() не зависит от фактических данных BarSeries.
+        // Инициализация стратегий
         this.multiStrategyManager = new MultiStrategyManager(new BaseBarSeriesBuilder().withName("temp").build());
         strategyListView.setItems(FXCollections.observableArrayList(multiStrategyManager.getStrategyNames()));
         strategyListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
+        // Инициализация AI UI компонентов
+        initializeAIUI();
+
+        // Инициализация статуса безопасности
+        updateSecurityStatus();
+
+        // Инициализация статуса системы
+        updateSystemHealthStatus();
+    }
+
+    private void initializeAIUI() {
+        // Initialize AI status and controls
+        aiStatusIndicator.setText("🤖 AI: Неактивен");
+        aiStatusIndicator.setStyle("-fx-text-fill: #757575; -fx-font-weight: bold;");
+
+        aiToggleMasterButton.setText("Включить AI");
+        aiToggleMasterButton.setStyle("-fx-background-color: #2196f3; -fx-text-fill: white;");
+
+        aiDecisionConfidenceLabel.setText("Уверенность: Н/Д");
+        aiActiveStrategiesLabel.setText("Активные стратегии: 0");
+        aiRiskStatusLabel.setText("Риск: Низкий");
+
+        // Set up AI decision table
+        aiDecisionsTable.setItems(aiDecisions);
+        aiActivityLog.setItems(aiActivityLogs);
+
+        // Initialize confidence progress bar
+        aiConfidenceProgressBar.setProgress(0.0);
+        aiConfidenceProgressBar.setStyle("-fx-accent: #4caf50;");
+
+        logAIStatus("AI-система инициализирована и готова к запуску");
+    }
+
+    private void initializeTables() {
         setupTableColumns();
         setupOrderTables();
         setupPositionsTable();
+
         orderUpdateScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "Order-Updater");
             t.setDaemon(true);
             return t;
         });
-        logger.info("✅ UI инициализирован.");
+    }
+
+    private void initializeAITables() {
+        setupAITableColumns();
+    }
+
+    private void setupAITableColumns() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+        aiDecisionInstrumentColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getInstrument().name()));
+        aiDecisionActionColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getAction().name()));
+        aiDecisionConfidenceColumn.setCellValueFactory(cell -> new SimpleStringProperty(String.format("%.1f%%", cell.getValue().getConfidence() * 100)));
+        aiDecisionReasonColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getReason()));
+        aiDecisionTimeColumn.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().getTimestamp().format(formatter)));
+
+        // Style decision confidence column
+        aiDecisionConfidenceColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    // Extract numeric value from percentage string
+                    String numericValue = item.replace("%", "");
+                    try {
+                        double confidence = Double.parseDouble(numericValue);
+                        if (confidence >= 80) {
+                            setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
+                        } else if (confidence >= 60) {
+                            setStyle("-fx-text-fill: #f57c00; -fx-font-weight: normal;");
+                        } else {
+                            setStyle("-fx-text-fill: #c62828; -fx-font-weight: normal;");
+                        }
+                    } catch (NumberFormatException e) {
+                        setStyle("");
+                    }
+                }
+            }
+        });
     }
 
     private void setupPositionsTable() {
@@ -283,7 +466,7 @@ public class MainController {
     private void handleConnect() {
         String token = tokenField.getText();
         if (token == null || token.trim().isEmpty()) {
-            log("❌ Введите токен для подключения.");
+            showSecurityDialog("Введите токен API", "Пожалуйста, введите ваш Tinkoff API токен для подключения.");
             return;
         }
 
@@ -292,32 +475,83 @@ public class MainController {
 
         backgroundExecutor.submit(() -> {
             try {
-                this.apiConnector = new TinkoffApiConnector(token, true);
+                long startTime = System.currentTimeMillis();
+
+                // Initialize credential manager with token
+                initializeCredentialManager(token);
+
+                // Create API connector with secure credential manager
+                this.apiConnector = new TinkoffApiConnector(credentialManager, true);
                 this.apiMonitor = new ApiUsageMonitor();
                 this.signalTracker = new SignalTracker();
+
+                // Record metrics
                 apiMonitor.recordConnect();
+                long connectionTime = System.currentTimeMillis() - startTime;
+                metricsCollector.recordTimer("api_connection_time_ms", connectionTime);
 
                 boolean connected = apiConnector.connect().join();
                 if (connected) {
+                    long totalTime = System.currentTimeMillis() - startTime;
+                    metricsCollector.recordTimer("api_total_connection_time_ms", totalTime);
+                    metricsCollector.incrementCounter("api_connections_successful");
+                    systemHealthMonitor.recordError("API", "None");
+
+                    // Initialize AI trading engine after successful API connection
+                    initializeAITradingEngine();
+
                     Platform.runLater(() -> {
                         log("✅ API успешно подключено!");
                         tokenField.setDisable(true);
                         startButton.setDisable(false);
                         depositButton.setDisable(false);
-                        startOrderUpdates(); // <<-- ДОБАВЛЕНО
+                        startOrderUpdates();
                         startPositionUpdates();
-
+                        updateApiStatus(true);
+                        updateSecurityStatus();
+                        updateAIStatus();
                     });
+
                     loadInstruments();
                     fetchPortfolio();
                 } else {
+                    metricsCollector.incrementCounter("api_connections_failed");
                     handleConnectionFailure();
                 }
             } catch (Exception e) {
-                handleCriticalError("Ошибка при подключении", e);
-                Platform.runLater(() -> connectButton.setDisable(false));
+                metricsCollector.incrementCounter("api_connections_failed");
+                systemHealthMonitor.recordError("API", e.getMessage());
+                handleConnectionError(e);
+                Platform.runLater(() -> {
+                    connectButton.setDisable(false);
+                    updateApiStatus(false);
+                });
             }
         });
+    }
+
+    private void initializeCredentialManager(String token) throws Exception {
+        try {
+            // Initialize credential manager with a temporary secure password
+            char[] tempPassword = generateSecurePassword();
+            credentialManager.initialize(tempPassword);
+
+            // Store the token securely
+            credentialManager.storeCredential("tinkoff.api.token", token);
+
+            // Clear the password from memory
+            Arrays.fill(tempPassword, '\0');
+
+            log("🔒 Токен API сохранен безопасно");
+        } catch (Exception e) {
+            throw new SecurityException("Не удалось инициализировать менеджер учетных данных", e);
+        }
+    }
+
+    private char[] generateSecurePassword() {
+        byte[] randomBytes = new byte[32];
+        new java.security.SecureRandom().nextBytes(randomBytes);
+        return java.util.Base64.getEncoder().encodeToString(randomBytes).toCharArray();
     }
 
     private void loadInstruments() {
@@ -398,17 +632,48 @@ public class MainController {
 
         for (TradableInstrument instrument : selectedInstruments) {
             // Создаем и запускаем процессор для каждого выбранного инструмента
+            InstrumentProcessor processor = createInstrumentProcessor(instrument, selectedStrategies);
+            activeProcessors.put(instrument.identifier(), processor);
+            processor.start(interval, barDuration);
+        }
+    }
+
+    /**
+     * Create InstrumentProcessor with AI integration if enabled
+     */
+    private InstrumentProcessor createInstrumentProcessor(TradableInstrument instrument, List<String> selectedStrategies) {
+        if (aiMasterModeEnabled && aiTradingEngine != null) {
+            // Create processor with AI integration
             InstrumentProcessor processor = new InstrumentProcessor(
                     instrument,
                     apiConnector,
                     signalTracker,
                     backgroundExecutor,
-                    this::log, // Передаем метод логирования
-                    tradingSignals, // Передаем общий список для UI
-                    selectedStrategies // Передаем выбранные стратегии
+                    this::log,
+                    tradingSignals,
+                    selectedStrategies,
+                    aiTradingEngine,
+                    aiInstrumentStates,
+                    aiPerformanceByInstrument,
+                    true // AI integration enabled
             );
-            activeProcessors.put(instrument.identifier(), processor);
-            processor.start(interval, barDuration);
+
+            log(String.format("🤖 Создан процессор с AI-интеграцией для %s", instrument.name()));
+            return processor;
+        } else {
+            // Create standard processor without AI
+            InstrumentProcessor processor = new InstrumentProcessor(
+                    instrument,
+                    apiConnector,
+                    signalTracker,
+                    backgroundExecutor,
+                    this::log,
+                    tradingSignals,
+                    selectedStrategies
+            );
+
+            log(String.format("📈 Создан стандартный процессор для %s", instrument.name()));
+            return processor;
         }
     }
 
@@ -704,6 +969,512 @@ public class MainController {
         });
         if (!message.startsWith("📈")) { // Чтобы не засорять логи частыми обновлениями свечей
             logger.info(message);
+        }
+    }
+
+    // AI Trading System Methods
+
+    private void initializeAITradingEngine() {
+        try {
+            // Create AI trading engine with API connector
+            aiTradingEngine = new AITradingEngine(
+                apiConnector,
+                multiStrategyManager,
+                aiTradingConfig,
+                metricsCollector
+            );
+
+            // Set up AI decision callback
+            aiTradingEngine.setDecisionCallback(this::handleAIDecision);
+
+            logAIStatus("AI-движок инициализирован и готов к работе");
+            logger.info("✅ AI trading engine initialized successfully");
+        } catch (Exception e) {
+            logger.error("Error initializing AI trading engine", e);
+            logAIStatus("Ошибка инициализации AI-движка: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleToggleAIMaster() {
+        if (aiMasterModeEnabled) {
+            disableAIMasterMode();
+        } else {
+            enableAIMasterMode();
+        }
+    }
+
+    private void enableAIMasterMode() {
+        if (aiTradingEngine == null) {
+            showAlert("AI недоступен", "AI-движок не инициализирован. Проверьте подключение к API.", Alert.AlertType.WARNING);
+            return;
+        }
+
+        try {
+            aiMasterModeEnabled = true;
+            aiTradingEngine.startAutonomousTrading();
+
+            Platform.runLater(() -> {
+                aiToggleMasterButton.setText("Отключить AI");
+                aiToggleMasterButton.setStyle("-fx-background-color: #f44336; -fx-text-fill: white;");
+                aiStatusIndicator.setText("🤖 AI: Активен");
+                aiStatusIndicator.setStyle("-fx-text-fill: #4caf50; -fx-font-weight: bold;");
+            });
+
+            logAIStatus("AI мастер-режим включен - автономная торговля запущена");
+            log("🤖 AI мастер-режим активирован. AI начинает автономную торговлю.");
+
+        } catch (Exception e) {
+            aiMasterModeEnabled = false;
+            logger.error("Error enabling AI master mode", e);
+            logAIStatus("Ошибка включения AI: " + e.getMessage());
+        }
+    }
+
+    private void disableAIMasterMode() {
+        if (aiTradingEngine != null) {
+            try {
+                aiTradingEngine.stopAutonomousTrading();
+            } catch (Exception e) {
+                logger.error("Error stopping AI trading engine", e);
+            }
+        }
+
+        aiMasterModeEnabled = false;
+
+        Platform.runLater(() -> {
+            aiToggleMasterButton.setText("Включить AI");
+            aiToggleMasterButton.setStyle("-fx-background-color: #2196f3; -fx-text-fill: white;");
+            aiStatusIndicator.setText("🤖 AI: Неактивен");
+            aiStatusIndicator.setStyle("-fx-text-fill: #757575; -fx-font-weight: bold;");
+        });
+
+        logAIStatus("AI мастер-режим отключен");
+        log("🛑 AI мастер-режим деактивирован.");
+    }
+
+    @FXML
+    private void handleAIConfig() {
+        showAIDialog("Конфигурация AI",
+            "Текущие настройки AI:\n\n" +
+            "• Минимальная уверенность: " + String.format("%.1f%%", aiTradingConfig.getMinDecisionConfidence() * 100) + "\n" +
+            "• Макс. позиций на инструмент: " + aiTradingConfig.getMaxPositionsPerInstrument() + "\n" +
+            "• Макс. дневная потеря: " + aiTradingConfig.getMaxDailyLossPercent() + "%\n" +
+            "• Макс. просадка: " + aiTradingConfig.getRiskManagement().getMaxDrawdownPercent() + "%\n" +
+            "• Режим: " + aiTradingConfig.getTradingMode() + "\n\n" +
+            "Изменение настроек будет доступно в следующей версии.");
+    }
+
+    @FXML
+    private void handleAIPerformance() {
+        try {
+            if (aiPerformanceMonitor == null) {
+                showAlert("Производительность AI", "Монитор производительности AI не инициализирован.", Alert.AlertType.WARNING);
+                return;
+            }
+
+            var summary = aiPerformanceMonitor.getPerformanceSummary();
+            String performanceText = String.format(
+                "=== ПРОИЗВОДИТЕЛЬНОСТЬ AI ===\n" +
+                "Всего инструментов: %d\n" +
+                "Под защитой: %d\n" +
+                "Время обновления: %s\n\n" +
+                "Глобальные метрики:\n" +
+                "• Сделок: %d\n" +
+                "• Винрейт: %.1f%%\n" +
+                "• Профит-фактор: %.2f\n" +
+                "• Макс. просадка: %.1f%%\n" +
+                "• Коэф. Шарпа: %.2f",
+                summary.getTotalInstruments(),
+                summary.getUnderperformingInstruments(),
+                summary.getLastUpdateTime() != null ? summary.getLastUpdateTime().format(DateTimeFormatter.ofPattern("HH:mm:ss")) : "Н/Д",
+                summary.getGlobalMetrics().getTotalTrades(),
+                summary.getGlobalMetrics().getWinRate() * 100,
+                summary.getGlobalMetrics().getProfitFactor(),
+                summary.getGlobalMetrics().getMaxDrawdown() * 100,
+                summary.getGlobalMetrics().getSharpeRatio()
+            );
+
+            showAlert("Производительность AI", performanceText, Alert.AlertType.INFORMATION);
+        } catch (Exception e) {
+            showAlert("Ошибка производительности", "Не удалось получить данные о производительности AI: " + e.getMessage(), Alert.AlertType.ERROR);
+        }
+    }
+
+    @FXML
+    private void handleAIRiskManagement() {
+        try {
+            if (aiRiskProtector == null) {
+                showAlert("Риск-менеджмент AI", "Система риск-менеджмента AI не инициализирована.", Alert.AlertType.WARNING);
+                return;
+            }
+
+            var summary = aiRiskProtector.getRiskSummary();
+            String riskText = String.format(
+                "=== РИСК-МЕНЕДЖМЕНТ AI ===\n" +
+                "Глобальная защита: %s\n" +
+                "Инструментов под защитой: %d/%d\n" +
+                "Последняя активация: %s\n" +
+                "Последовательных потерь: %d\n\n" +
+                "Пороги рисков:\n" +
+                "• Мин. винрейт: %.1f%%\n" +
+                "• Макс. просадка: %.1f%%\n" +
+                "• Макс. потерь: %d\n" +
+                "• Макс. дневная потеря: %.1f%%",
+                summary.isGlobalProtectionActive() ? "Активна" : "Неактивна",
+                summary.getProtectedInstruments(),
+                summary.getTotalInstruments(),
+                summary.getLastGlobalProtectionActivation() != null ?
+                    summary.getLastGlobalProtectionActivation().format(DateTimeFormatter.ofPattern("HH:mm:ss")) : "Нет",
+                summary.getConsecutiveGlobalLosses(),
+                aiTradingConfig.getRiskManagement().getMinWinRateThreshold() * 100,
+                aiTradingConfig.getRiskManagement().getMaxDrawdownPercent(),
+                aiTradingConfig.getRiskManagement().getMaxConsecutiveLosses(),
+                aiTradingConfig.getRiskManagement().getMaxDailyLossPercent()
+            );
+
+            showAlert("Риск-менеджмент AI", riskText, Alert.AlertType.INFORMATION);
+        } catch (Exception e) {
+            showAlert("Ошибка риск-менеджмента", "Не удалось получить данные о рисках: " + e.getMessage(), Alert.AlertType.ERROR);
+        }
+    }
+
+    private void handleAIDecision(TradingDecision decision) {
+        // Route AI decision to appropriate instrument processor
+        String instrumentKey = decision.getInstrument().identifier();
+        InstrumentProcessor processor = activeProcessors.get(instrumentKey);
+
+        if (processor != null) {
+            processor.processAIDecision(decision);
+        }
+
+        Platform.runLater(() -> {
+            // Add to decisions table (keep only last 50 decisions)
+            aiDecisions.add(0, decision);
+            if (aiDecisions.size() > 50) {
+                aiDecisions.remove(aiDecisions.size() - 1);
+            }
+
+            // Update confidence display
+            double confidence = decision.getConfidence();
+            aiDecisionConfidenceLabel.setText(String.format("Уверенность: %.1f%%", confidence * 100));
+            aiConfidenceProgressBar.setProgress(confidence);
+
+            // Log decision
+            String decisionLog = String.format("%s - %s: %s (%.1f%%) - %s",
+                decision.getTimestamp().format(DateTimeFormatter.ofPattern("HH:mm:ss")),
+                decision.getInstrument().name(),
+                decision.getAction().name(),
+                confidence * 100,
+                decision.getReason()
+            );
+            logAIStatus(decisionLog);
+
+            // Update risk status based on decision
+            updateAIRiskStatus(decision);
+        });
+    }
+
+    private void updateAIStatus() {
+        Platform.runLater(() -> {
+            if (aiTradingEngine != null) {
+                boolean isRunning = aiMasterModeEnabled;
+                aiStatusIndicator.setText(isRunning ? "🤖 AI: Активен" : "🤖 AI: Неактивен");
+                aiStatusIndicator.setStyle(isRunning ? "-fx-text-fill: #4caf50; -fx-font-weight: bold;" :
+                                                      "-fx-text-fill: #757575; -fx-font-weight: bold;");
+
+                aiToggleMasterButton.setText(isRunning ? "Отключить AI" : "Включить AI");
+                aiToggleMasterButton.setStyle(isRunning ? "-fx-background-color: #f44336; -fx-text-fill: white;" :
+                                                        "-fx-background-color: #2196f3; -fx-text-fill: white;");
+            }
+
+            // Update active strategies count
+            int activeStrategies = aiInstrumentStates.size();
+            aiActiveStrategiesLabel.setText("Активные стратегии: " + activeStrategies);
+        });
+    }
+
+    private void updateAIRiskStatus(TradingDecision decision) {
+        Platform.runLater(() -> {
+            if (aiRiskProtector != null && aiRiskProtector.isActive()) {
+                aiRiskStatusLabel.setText("Риск: Высокий");
+                aiRiskStatusLabel.setStyle("-fx-text-fill: #f44336; -fx-font-weight: bold;");
+            } else {
+                aiRiskStatusLabel.setText("Риск: Нормальный");
+                aiRiskStatusLabel.setStyle("-fx-text-fill: #4caf50; -fx-font-weight: normal;");
+            }
+        });
+    }
+
+    private void logAIStatus(String message) {
+        Platform.runLater(() -> {
+            String timeStamp = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+            String logMessage = timeStamp + " - " + message;
+            aiActivityLogs.add(0, logMessage);
+
+            // Keep only last 100 AI log entries
+            if (aiActivityLogs.size() > 100) {
+                aiActivityLogs.remove(aiActivityLogs.size() - 1);
+            }
+        });
+        logger.info("AI: {}", message);
+    }
+
+    private void showAIDialog(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    // Security and monitoring utility methods
+
+    private void updateSecurityStatus() {
+        Platform.runLater(() -> {
+            try {
+                if (credentialManager != null && !credentialManager.isLocked()) {
+                    securityStatusLabel.setText("🔒 Безопасность: Активна");
+                    securityStatusLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
+                } else {
+                    securityStatusLabel.setText("🔓 Безопасность: Заблокирована");
+                    securityStatusLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+                }
+            } catch (Exception e) {
+                securityStatusLabel.setText("⚠️ Безопасность: Ошибка");
+                securityStatusLabel.setStyle("-fx-text-fill: #f57c00; -fx-font-weight: bold;");
+            }
+        });
+    }
+
+    private void updateSystemHealthStatus() {
+        Platform.runLater(() -> {
+            try {
+                if (systemHealthMonitor != null) {
+                    SystemHealthMonitor.SystemHealthReport report = systemHealthMonitor.getHealthReport();
+                    switch (report.getOverallStatus()) {
+                        case HEALTHY:
+                            systemHealthLabel.setText("✅ Система: Здорова");
+                            systemHealthLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
+                            break;
+                        case WARNING:
+                            systemHealthLabel.setText("⚠️ Система: Предупреждения");
+                            systemHealthLabel.setStyle("-fx-text-fill: #f57c00; -fx-font-weight: bold;");
+                            break;
+                        case CRITICAL:
+                            systemHealthLabel.setText("🚨 Система: Критические проблемы");
+                            systemHealthLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+                            break;
+                        default:
+                            systemHealthLabel.setText("❓ Система: Статус неизвестен");
+                            systemHealthLabel.setStyle("-fx-text-fill: #757575; -fx-font-weight: normal;");
+                    }
+                } else {
+                    systemHealthLabel.setText("⚙️ Система: Инициализация...");
+                    systemHealthLabel.setStyle("-fx-text-fill: #1976d2; -fx-font-weight: normal;");
+                }
+            } catch (Exception e) {
+                systemHealthLabel.setText("❌ Система: Ошибка мониторинга");
+                systemHealthLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+            }
+        });
+    }
+
+    private void updateApiStatus(boolean connected) {
+        Platform.runLater(() -> {
+            if (connected) {
+                apiStatusLabel.setText("🌐 API: Подключено");
+                apiStatusLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
+            } else {
+                apiStatusLabel.setText("🌐 API: Отключено");
+                apiStatusLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+            }
+        });
+    }
+
+    @FXML
+    private void handleManageSecurity() {
+        showSecurityDialog("Управление безопасностью",
+                "Здесь можно настроить параметры безопасности:\n\n" +
+                "• Изменить мастер-пароль\n" +
+                "• Управлить сохраненными токенами\n" +
+                "• Настроить автоматическую блокировку\n" +
+                "• Просмотреть журнал безопасности");
+    }
+
+    @FXML
+    private void handleShowMetrics() {
+        try {
+            SystemHealthMonitor.SystemHealthReport report = systemHealthMonitor.getHealthReport();
+            String metricsText = String.format(
+                    "=== МЕТРИКИ СИСТЕМЫ ===\n" +
+                    "Общий статус: %s\n" +
+                    "Время работы: %d секунд\n" +
+                    "Память: %.1f%%\n" +
+                    "CPU: %.1f%%\n" +
+                    "Потоки: %d\n" +
+                    "Сигналов: %d\n" +
+                    "Ордеров: %d\n" +
+                    "Ошибок: %d\n" +
+                    "\n=== АКТИВНЫЕ ОПОВЕЩЕНИЯ ===\n" +
+                    "%s",
+                    report.getOverallStatus(),
+                    report.getUptimeSeconds(),
+                    report.getMemoryUsagePercent(),
+                    report.getCpuUsagePercent(),
+                    report.getThreadCount(),
+                    report.getSignalsGenerated(),
+                    report.getOrdersPlaced(),
+                    report.getErrorsCount(),
+                    alertManager.getActiveAlerts().isEmpty() ? "Нет активных оповещений" :
+                            String.format("Активных оповещений: %d", alertManager.getActiveAlerts().size())
+            );
+
+            showAlert("Метрики системы", metricsText, Alert.AlertType.INFORMATION);
+        } catch (Exception e) {
+            showAlert("Ошибка метрик", "Не удалось получить метрики системы: " + e.getMessage(), Alert.AlertType.ERROR);
+        }
+    }
+
+    @FXML
+    private void handleRefreshStatus() {
+        updateSecurityStatus();
+        updateSystemHealthStatus();
+        if (apiConnector != null) {
+            updateApiStatus(apiConnector.isConnected());
+        }
+        log("🔄 Статусы обновлены");
+
+        // Process alerts with current context
+        if (alertManager != null && systemHealthMonitor != null) {
+            AlertManager.AlertContext context = AlertManager.AlertContext.builder()
+                    .systemHealthReport(systemHealthMonitor.getHealthReport())
+                    .apiResponseTime(0)
+                    .apiConnectionFailed(apiConnector == null || !apiConnector.isConnected())
+                    .isCredentialsLocked(credentialManager != null && credentialManager.isLocked())
+                    .hasSuspiciousActivity(false)
+                    .isMarketHours(isMarketHours())
+                    .build();
+
+            alertManager.processAlerts(context);
+        }
+    }
+
+    private void showSecurityDialog(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void showAlert(String title, String message, Alert.AlertType alertType) {
+        Alert alert = new Alert(alertType);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private void handleInitializationError(String message, Exception e) {
+        logger.error(message, e);
+        Platform.runLater(() -> {
+            log("💥 " + message + ": " + e.getMessage());
+            showAlert("Критическая ошибка", message + "\n\nПодробности: " + e.getMessage(), Alert.AlertType.ERROR);
+        });
+    }
+
+    private void handleConnectionError(Exception e) {
+        String userMessage = getErrorMessageForUser(e);
+        log("❌ " + userMessage);
+        showAlert("Ошибка подключения", userMessage, Alert.AlertType.ERROR);
+    }
+
+    private String getErrorMessageForUser(Exception e) {
+        String message = e.getMessage();
+        if (message == null) {
+            return "Произошла неизвестная ошибка при подключении к API";
+        }
+
+        // Проверяем на общие проблемы с подключением
+        if (message.toLowerCase().contains("connection") ||
+            message.toLowerCase().contains("network") ||
+            message.toLowerCase().contains("timeout")) {
+            return "Проблема с сетевым подключением. Проверьте интернет-соединение и попробуйте снова.";
+        }
+
+        // Проверяем на проблемы с токеном
+        if (message.toLowerCase().contains("token") ||
+            message.toLowerCase().contains("unauthorized") ||
+            message.toLowerCase().contains("authentication")) {
+            return "Проблема с токеном API. Проверьте правильность токена и попробуйте снова.";
+        }
+
+        // Проверяем на проблемы с безопасностью
+        if (e instanceof SecurityException) {
+            return "Проблема с безопасностью: " + message;
+        }
+
+        return "Ошибка подключения к API: " + message;
+    }
+
+    private boolean isMarketHours() {
+        LocalDateTime now = LocalDateTime.now();
+        int hour = now.getHour();
+        int dayOfWeek = now.getDayOfWeek().getValue(); // Monday=1, Sunday=7
+        return dayOfWeek >= 1 && dayOfWeek <= 5 && hour >= 10 && hour <= 18; // simplified
+    }
+
+    // Cleanup method
+    public void shutdown() {
+        logger.info("🛑 Завершение работы приложения...");
+
+        try {
+            // Stop AI trading engine
+            if (aiMasterModeEnabled) {
+                disableAIMasterMode();
+            }
+
+            // Stop all active processors
+            if (!activeProcessors.isEmpty()) {
+                handleStop();
+            }
+
+            // Stop monitoring
+            if (systemHealthMonitor != null) {
+                systemHealthMonitor.stop();
+            }
+
+            if (metricsCollector != null) {
+                metricsCollector.shutdown();
+            }
+
+            // Disconnect API
+            if (apiConnector != null) {
+                apiConnector.disconnect();
+            }
+
+            // Lock credentials
+            if (credentialManager != null) {
+                credentialManager.lock();
+            }
+
+            // Shutdown executors
+            if (backgroundExecutor != null && !backgroundExecutor.isShutdown()) {
+                backgroundExecutor.shutdownNow();
+            }
+
+            if (positionUpdateScheduler != null && !positionUpdateScheduler.isShutdown()) {
+                positionUpdateScheduler.shutdownNow();
+            }
+
+            if (orderUpdateScheduler != null && !orderUpdateScheduler.isShutdown()) {
+                orderUpdateScheduler.shutdownNow();
+            }
+
+            logger.info("✅ Приложение завершено корректно");
+        } catch (Exception e) {
+            logger.error("Ошибка при завершении работы приложения", e);
         }
     }
 }
