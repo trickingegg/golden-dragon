@@ -197,7 +197,7 @@ public class RiskManager {
 
             if (totalCapital.compareTo(BigDecimal.ZERO) <= 0) {
                 return new PositionSizeResult(false, BigDecimal.ZERO,
-                        "Нулевая или отрицательная стоимость портфеля", null, null, null);
+                        "Нулевая или отрицательная стоимость портфеля", null, null, null, null);
             }
 
             BigDecimal entryPrice = signal.getEntryPrice();
@@ -208,12 +208,12 @@ public class RiskManager {
             BigDecimal actualStopDistance = entryPrice.subtract(stopLoss).abs();
             if (actualStopDistance.compareTo(minStopDistance) < 0) {
                 return new PositionSizeResult(false, BigDecimal.ZERO,
-                        String.format("Стоп-дистанция (%.4f) слишком мала (мин. %.4f)", actualStopDistance, minStopDistance), null, null, null);
+                        String.format("Стоп-дистанция (%.4f) слишком мала (мин. %.4f)", actualStopDistance, minStopDistance), null, null, null, null);
             }
 
             if (actualStopDistance.compareTo(BigDecimal.ZERO) == 0) {
                 return new PositionSizeResult(false, BigDecimal.ZERO,
-                        "Стоп-лосс равен цене входа", null, null, null);
+                        "Стоп-лосс равен цене входа", null, null, null, null);
             }
 
             // Расчет максимального риска на сделку
@@ -228,37 +228,25 @@ public class RiskManager {
             BigDecimal calculatedLots = maxRiskAmount.divide(actualStopDistance, 0, RoundingMode.DOWN);
 
             // ========== ЛОГИКА НЕТТИНГА ПОЗИЦИЙ И ПРОВЕРКИ ДОСТУПНЫХ СРЕДСТВ ===========
-            BigDecimal lotsToTrade = BigDecimal.ZERO;
             BigDecimal availableCurrencyBalance = availableBalances.getOrDefault(instrument.currency(), BigDecimal.ZERO);
 
-            if (currentPosition != null && currentPosition.getQuantity().compareTo(BigDecimal.ZERO) != 0) {
-                // Есть открытая позиция по данному инструменту
-                boolean isLong = currentPosition.getQuantity().signum() > 0;
+            // Use structured position netting logic
+            PositionNettingResult nettingResult = calculatePositionNetting(
+                    currentPosition != null ? currentPosition.getQuantity() : BigDecimal.ZERO,
+                    signal.getSignalType(),
+                    calculatedLots);
 
-                if ((isLong && signal.getSignalType() == TradingSignal.SignalType.SELL) ||
-                        (!isLong && signal.getSignalType() == TradingSignal.SignalType.BUY)) {
-                    // Реверсный сигнал: сначала закрываем текущую позицию
-                    BigDecimal currentLots = currentPosition.getQuantity();
-                    lotsToTrade = currentLots.negate(); // Закрываем позицию
-                    logger.info("🔄 Обнаружен реверсный сигнал. Закрываем текущую позицию {} лотов.", currentLots);
+            BigDecimal lotsToTrade = nettingResult.getTotalAmount();
 
-                    // После закрытия, возможно, открываем новую в другом направлении
-                    // Рассчитываем лоты для новой позиции на оставшиеся средства
-                    // Здесь нужна более сложная логика, но для MVP просто добавляем к закрытию
-                    // TODO: Улучшить логику неттинга для открытия новой позиции после закрытия
-                    lotsToTrade = lotsToTrade.add(calculatedLots); // пока просто добавляем
-                } else {
-                    // Сигнал в том же направлении, что и текущая позиция, просто увеличиваем
-                    // TODO: Реализовать логику увеличения позиции с учетом доступных средств
-                    lotsToTrade = calculatedLots;
-                }
-            } else {
-                // Нет открытой позиции, просто открываем новую
-                lotsToTrade = calculatedLots;
-            }
+            logger.info("📊 Позиционный неттинг: {} -> {} лотов (Операция: {}, Закрытие: {}, Открытие: {})",
+                    currentPosition != null ? currentPosition.getQuantity().toPlainString() : "0",
+                    lotsToTrade.toPlainString(),
+                    nettingResult.getOperationType(),
+                    nettingResult.getCloseAmount().toPlainString(),
+                    nettingResult.getOpenAmount().toPlainString());
 
             if (lotsToTrade.compareTo(BigDecimal.ZERO) <= 0) {
-                return new PositionSizeResult(false, BigDecimal.ZERO, "Количество лотов для сделки <= 0", null, null, null);
+                return new PositionSizeResult(false, BigDecimal.ZERO, "Количество лотов для сделки <= 0", null, null, null, null);
             }
 
             // Проверка доступных средств/маржи (упрощенная)
@@ -269,7 +257,7 @@ public class RiskManager {
                 if (affordableLots.compareTo(BigDecimal.ZERO) == 0) {
                     return new PositionSizeResult(false, BigDecimal.ZERO,
                             String.format("Недостаточно средств (%s %s) для покупки даже 1 лота по %s %s",
-                                    availableCurrencyBalance, instrument.currency(), entryPrice, instrument.currency()), null, null, null);
+                                    availableCurrencyBalance, instrument.currency(), entryPrice, instrument.currency()), null, null, null, null);
                 }
                 lotsToTrade = affordableLots;
                 logger.warn("⚠️ Недостаточно средств, уменьшаем заявку до {} лотов.", lotsToTrade);
@@ -279,7 +267,7 @@ public class RiskManager {
             if (lotsToTrade.multiply(entryPrice).compareTo(minPositionSize) < 0) { // <<-- ИСПРАВЛЕНО: используем minPositionSize
                 return new PositionSizeResult(false, BigDecimal.ZERO,
                         String.format("Рассчитанный размер позиции (%.2f %s) меньше минимально допустимого (%.2f %s)",
-                                lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null);
+                                lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null, null);
             }
 
             // TODO: Учесть instrument.lot() и instrument.minPriceIncrement()
@@ -305,7 +293,7 @@ public class RiskManager {
                 if (lotsToTrade.multiply(entryPrice).compareTo(minPositionSize) < 0) {
                     return new PositionSizeResult(false, BigDecimal.ZERO,
                             String.format("Скорректированный размер позиции (%.2f %s) все еще меньше минимально допустимого (%.2f %s)",
-                                    lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null);
+                                    lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null, null);
                 }
 
                 positionPercentage = maxPositionPercent; // Устанавливаем процент на максимальный
@@ -318,12 +306,12 @@ public class RiskManager {
                     lotsToTrade, positionSizeInRubles, instrument.currency(), positionPercentage);
 
             return new PositionSizeResult(true, lotsToTrade, description,
-                    positionSizeInRubles, maxRiskAmount, positionPercentage);
+                    positionSizeInRubles, maxRiskAmount, positionPercentage, nettingResult);
 
         } catch (Exception e) {
             logger.error("❌ Ошибка при расчете размера позиции", e);
             return new PositionSizeResult(false, BigDecimal.ZERO,
-                    "Ошибка расчета: " + e.getMessage(), null, null, null);
+                    "Ошибка расчета: " + e.getMessage(), null, null, null, null);
         }
     }
 
@@ -400,7 +388,57 @@ public class RiskManager {
         return ValidationResult.valid(BigDecimal.ZERO, BigDecimal.ZERO, "Концентрация риска в норме");
     }
 
+      /**
+     * Calculate position netting with proper two-stage logic for reversals
+     */
+    private PositionNettingResult calculatePositionNetting(
+            BigDecimal currentQuantity,
+            TradingSignal.SignalType signalType,
+            BigDecimal calculatedLots) {
+
+        // Determine position direction
+        boolean isLong = currentQuantity.signum() > 0;
+        boolean isReversal = (isLong && signalType == TradingSignal.SignalType.SELL) ||
+                            (!isLong && signalType == TradingSignal.SignalType.BUY);
+
+        if (isReversal) {
+            // Return structured result for position reversal
+            return new PositionNettingResult(
+                PositionNettingResult.OperationType.REVERSAL,
+                currentQuantity.negate(),  // Close amount
+                calculatedLots,             // Open amount
+                currentQuantity.abs().add(calculatedLots) // Total lots processed
+            );
+        } else {
+            // Same direction position increase
+            return new PositionNettingResult(
+                PositionNettingResult.OperationType.INCREASE,
+                calculatedLots,
+                BigDecimal.ZERO,
+                calculatedLots
+            );
+        }
+    }
+
     // =============== РЕЗУЛЬТИРУЮЩИЕ КЛАССЫ ===============
+
+    /**
+     * Result class for position netting operations
+     */
+    @Getter @AllArgsConstructor
+    public static class PositionNettingResult {
+        private final OperationType operationType;
+        private final BigDecimal closeAmount;    // Lots to close (for reversals)
+        private final BigDecimal openAmount;     // Lots to open new position
+        private final BigDecimal totalAmount;    // Total lots involved
+
+        enum OperationType {
+            NEW_POSITION,     // No existing position
+            INCREASE,         // Same direction, increase position
+            REVERSAL,         // Opposite direction, close then reopen
+            PARTIAL_CLOSE     // Partial position reduction
+        }
+    }
 
     @Getter @Setter @AllArgsConstructor
     public static class PositionSizeResult {
@@ -410,6 +448,13 @@ public class RiskManager {
         private BigDecimal positionSizeInRubles; // Размер в валюте
         private BigDecimal riskAmount; // Размер риска
         private BigDecimal positionPercentage; // Процент от капитала
+        private PositionNettingResult positionNettingResult; // Netting operation details
+
+        // Constructor for backward compatibility
+        public PositionSizeResult(boolean valid, BigDecimal positionSize, String description,
+                                BigDecimal positionSizeInRubles, BigDecimal riskAmount, BigDecimal positionPercentage) {
+            this(valid, positionSize, description, positionSizeInRubles, riskAmount, positionPercentage, null);
+        }
     }
 
     @Getter @AllArgsConstructor

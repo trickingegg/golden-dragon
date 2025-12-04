@@ -42,6 +42,8 @@ public class EncryptedCredentialManager {
     private final AtomicReference<Instant> lastAccessTime = new AtomicReference<>();
     private final AtomicReference<char[]> masterPassword = new AtomicReference<>();
     private final AtomicReference<SecretKey> encryptionKey = new AtomicReference<>();
+    private byte[] persistedSalt; // Salt generated once and reused
+    private static final String SALT_KEY = "master.salt"; // Key for storing salt in properties file
 
     public EncryptedCredentialManager() {
         this(System.getProperty("user.home") + "/.golden-dragon", 30);
@@ -77,6 +79,11 @@ public class EncryptedCredentialManager {
             this.encryptionKey.set(key);
             this.lastAccessTime.set(Instant.now());
 
+            // Store the salt for future use if not already stored
+            if (persistedSalt != null) {
+                storeSalt(persistedSalt);
+            }
+
             log.info("Credential manager initialized successfully");
 
         } catch (Exception e) {
@@ -107,6 +114,11 @@ public class EncryptedCredentialManager {
      */
     public synchronized boolean unlock(char[] masterPassword) {
         try {
+            // Load persisted salt if not already loaded
+            if (persistedSalt == null) {
+                persistedSalt = loadSalt();
+            }
+
             if (isKeyStoreValid(masterPassword)) {
                 SecretKey key = deriveKey(masterPassword);
                 this.masterPassword.set(masterPassword);
@@ -143,6 +155,11 @@ public class EncryptedCredentialManager {
                 }
                 if (password != null) {
                     Arrays.fill(password, '\0');
+                }
+                // Clear salt from memory but keep persistence for next unlock
+                if (persistedSalt != null) {
+                    Arrays.fill(persistedSalt, (byte) 0);
+                    persistedSalt = null;
                 }
 
                 log.info("Credential manager locked");
@@ -233,8 +250,12 @@ public class EncryptedCredentialManager {
     }
 
     private SecretKey deriveKey(char[] password) throws NoSuchAlgorithmException, InvalidKeySpecException {
-        byte[] salt = generateSalt();
-        KeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH);
+        // Use persisted salt if available, otherwise generate and store new salt
+        if (persistedSalt == null) {
+            persistedSalt = generateSalt();
+        }
+
+        KeySpec spec = new PBEKeySpec(password, persistedSalt, PBKDF2_ITERATIONS, KEY_LENGTH);
         SecretKey tmp = SecretKeyFactory.getInstance(KEY_DERIVATION_ALGORITHM).generateSecret(spec);
         return new SecretKeySpec(tmp.getEncoded(), ALGORITHM);
     }
@@ -247,7 +268,12 @@ public class EncryptedCredentialManager {
 
     private String encrypt(String plaintext) throws Exception {
         SecretKey key = encryptionKey.get();
-        byte[] salt = generateSalt();
+
+        // Store salt persistence logic if master salt hasn't been stored yet
+        if (persistedSalt == null) {
+            persistedSalt = generateSalt();
+            storeSalt(persistedSalt);
+        }
 
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         byte[] iv = new byte[IV_LENGTH];
@@ -257,11 +283,11 @@ public class EncryptedCredentialManager {
 
         byte[] ciphertext = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
 
-        // Combine salt + IV + ciphertext for storage
-        byte[] combined = new byte[salt.length + iv.length + ciphertext.length];
-        System.arraycopy(salt, 0, combined, 0, salt.length);
-        System.arraycopy(iv, 0, combined, salt.length, iv.length);
-        System.arraycopy(ciphertext, 0, combined, salt.length + iv.length, ciphertext.length);
+        // Combine persistedSalt + IV + ciphertext for storage
+        byte[] combined = new byte[persistedSalt.length + iv.length + ciphertext.length];
+        System.arraycopy(persistedSalt, 0, combined, 0, persistedSalt.length);
+        System.arraycopy(iv, 0, combined, persistedSalt.length, iv.length);
+        System.arraycopy(ciphertext, 0, combined, persistedSalt.length + iv.length, ciphertext.length);
 
         return Base64.getEncoder().encodeToString(combined);
     }
@@ -297,6 +323,11 @@ public class EncryptedCredentialManager {
     }
 
     private String retrieveEncryptedEntry(String key) throws IOException {
+        // Load persisted salt when initializing if not already loaded
+        if (persistedSalt == null) {
+            persistedSalt = loadSalt();
+        }
+
         PropertiesFileStorage storage = new PropertiesFileStorage(credentialFile);
         return storage.getProperty(key);
     }
@@ -323,6 +354,35 @@ public class EncryptedCredentialManager {
             return "****";
         }
         return key.substring(0, 2) + "****" + key.substring(key.length() - 2);
+    }
+
+    private void storeSalt(byte[] salt) throws IOException {
+        try {
+            PropertiesFileStorage storage = new PropertiesFileStorage(credentialFile);
+            storage.setProperty(SALT_KEY, Base64.getEncoder().encodeToString(salt));
+            storage.save();
+            log.debug("Salt stored successfully");
+        } catch (IOException e) {
+            log.error("Failed to store salt", e);
+            throw e;
+        }
+    }
+
+    private byte[] loadSalt() {
+        try {
+            PropertiesFileStorage storage = new PropertiesFileStorage(credentialFile);
+            String saltString = storage.getProperty(SALT_KEY);
+            if (saltString != null) {
+                byte[] salt = Base64.getDecoder().decode(saltString);
+                log.debug("Salt loaded successfully");
+                return salt;
+            }
+        } catch (IOException e) {
+            log.warn("Failed to load salt, will generate new salt", e);
+        } catch (IllegalArgumentException e) {
+            log.warn("Salt file is corrupted, will generate new salt", e);
+        }
+        return null;
     }
 
     /**

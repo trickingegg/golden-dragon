@@ -40,9 +40,9 @@ public class TinkoffTradingBotApplication extends Application {
     }
 
     public static void main(String[] args) {
-        // ??????????????? ??????????
-        System.out.println("=== ??????????????? ?????????? ===");
-        System.out.println("Java ??????: " + System.getProperty("java.version"));
+        // Диагностическая информация при запуске
+        System.out.println("=== ДИАГНОСТИЧЕСКАЯ ИНФОРМАЦИЯ ===");
+        System.out.println("Java версия: " + System.getProperty("java.version"));
         System.out.println("OS: " + System.getProperty("os.name"));
         System.out.println("IPv4 Stack: " + System.getProperty("java.net.preferIPv4Stack"));
         System.out.println("IPv6 Addresses: " + System.getProperty("java.net.preferIPv6Addresses"));

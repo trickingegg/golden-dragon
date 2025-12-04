@@ -4,15 +4,13 @@ import com.tradingbot.tinkoff.api.TinkoffApiConnector;
 import com.tradingbot.tinkoff.model.OrderInfo;
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import com.tradingbot.tinkoff.model.TradingSignal;
-import com.tradingbot.tinkoff.monitoring.ApiUsageMonitor;
-import com.tradingbot.tinkoff.monitoring.SystemHealthMonitor;
-import com.tradingbot.tinkoff.monitoring.AlertManager;
-import com.tradingbot.tinkoff.monitoring.MetricsCollector;
+import com.tradingbot.tinkoff.service.ApiServiceManager;
+import com.tradingbot.tinkoff.service.TradingOrchestrator;
+import com.tradingbot.tinkoff.service.SecurityUIService;
+import com.tradingbot.tinkoff.service.MonitoringDashboardService;
+import com.tradingbot.tinkoff.service.AIServiceManager;
 import com.tradingbot.tinkoff.security.EncryptedCredentialManager;
-import com.tradingbot.tinkoff.security.SecurityConfig;
 import com.tradingbot.tinkoff.processor.InstrumentProcessor;
-import com.tradingbot.tinkoff.strategy.MultiStrategyManager;
-import org.ta4j.core.BaseBarSeriesBuilder;
 import com.tradingbot.tinkoff.tracking.SignalTracker;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
@@ -23,6 +21,13 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 
 import java.util.Arrays;
 
@@ -32,7 +37,6 @@ import ru.tinkoff.piapi.contract.v1.CandleInterval;
 import ru.tinkoff.piapi.contract.v1.OrderDirection;
 import ru.tinkoff.piapi.core.models.Portfolio;
 import ru.tinkoff.piapi.core.models.Position;
-//import ru.tinkoff.piapi.core.models.Portfolio;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -49,17 +53,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.time.Instant;
 import com.tradingbot.tinkoff.model.TrackedPosition;
-// import com.tradingbot.tinkoff.strategy.MultiStrategyManager; // Этот импорт уже есть
-// import com.tradingbot.tinkoff.strategy.BaseBarSeriesBuilder; // Этот импорт уже есть
-
-// AI Trading System Imports
-import com.tradingbot.tinkoff.ai.AITradingEngine;
-import com.tradingbot.tinkoff.ai.AITradingConfig;
-import com.tradingbot.tinkoff.ai.TradingDecision;
-import com.tradingbot.tinkoff.ai.InstrumentAIState;
-import com.tradingbot.tinkoff.ai.AITradingPerformance;
-import com.tradingbot.tinkoff.ai.PerformanceMonitor;
-import com.tradingbot.tinkoff.ai.RiskProtector;
 
 public class MainController {
     private static final Logger logger = LoggerFactory.getLogger(MainController.class);
@@ -150,31 +143,22 @@ public class MainController {
 
     private ScheduledExecutorService positionUpdateScheduler;
 
-    private TinkoffApiConnector apiConnector;
-    private SignalTracker signalTracker;
-    private ApiUsageMonitor apiMonitor;
-    private MultiStrategyManager multiStrategyManager; // <<-- ДОБАВЛЕНО
+    // Service managers - new modular architecture
+    private ApiServiceManager apiServiceManager;
+    private TradingOrchestrator tradingOrchestrator;
+    private SecurityUIService securityUIService;
+    private MonitoringDashboardService monitoringDashboardService;
+    private AIServiceManager aiServiceManager;
 
-    // Security and monitoring components
-    private EncryptedCredentialManager credentialManager;
-    private SystemHealthMonitor systemHealthMonitor;
-    private AlertManager alertManager;
-    private MetricsCollector metricsCollector;
-
-    // AI Trading System components
-    private AITradingEngine aiTradingEngine;
-    private AITradingConfig aiTradingConfig;
-    private PerformanceMonitor aiPerformanceMonitor;
-    private RiskProtector aiRiskProtector;
-    private volatile boolean aiMasterModeEnabled = false;
-    private final Map<String, InstrumentAIState> aiInstrumentStates = new ConcurrentHashMap<>();
-    private final Map<String, AITradingPerformance> aiPerformanceByInstrument = new ConcurrentHashMap<>();
-    private final ObservableList<TradingDecision> aiDecisions = FXCollections.observableArrayList();
-    private final ObservableList<String> aiActivityLogs = FXCollections.observableArrayList();
-
-    // Карта для хранения активных обработчиков инструментов
-    private final Map<String, InstrumentProcessor> activeProcessors = new ConcurrentHashMap<>();
+    // Legacy components (accessed through services)
     private final ObservableList<TradingSignal> tradingSignals = FXCollections.observableArrayList();
+
+    // Background executor for async operations
+    private final ExecutorService backgroundExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "Bot-Worker");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final ObservableList<OrderInfo> activeOrders = FXCollections.observableArrayList();
     private final ObservableList<OrderInfo> historyOrders = FXCollections.observableArrayList();
@@ -193,8 +177,7 @@ public class MainController {
         logger.info("🔧 Инициализация UI...");
 
         try {
-            initializeSecurityAndMonitoring();
-            initializeAITradingSystem();
+            initializeServices();
             initializeUI();
             initializeTables();
             initializeAITables();
@@ -202,6 +185,75 @@ public class MainController {
         } catch (Exception e) {
             handleInitializationError("Ошибка инициализации приложения", e);
         }
+    }
+
+    private void initializeServices() {
+        // Initialize credential manager first
+        EncryptedCredentialManager credentialManager = new EncryptedCredentialManager();
+
+        // Initialize services in dependency order
+        apiServiceManager = new ApiServiceManager(credentialManager);
+        tradingOrchestrator = new TradingOrchestrator(apiServiceManager, backgroundExecutor, this::log);
+        monitoringDashboardService = new MonitoringDashboardService(apiServiceManager, new MonitoringDashboardService.MonitoringUICallback() {
+            @Override public void log(String message) { MainController.this.log(message); }
+            @Override public void updateSystemHealthDisplay(com.tradingbot.tinkoff.monitoring.SystemHealthMonitor.SystemHealthReport report) {
+                updateSystemHealthStatusFromReport(report);
+            }
+            @Override public void updateSystemHealthDisplayWithError(String error) {
+                systemHealthLabel.setText("❌ Система: Ошибка мониторинга");
+                systemHealthLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+            }
+            @Override public void updateApiStatusDisplay(boolean connected) { updateApiStatus(connected); }
+            @Override public void showMetricsDialog(String title, String message) { showAlert(title, message, Alert.AlertType.INFORMATION); }
+        });
+
+        securityUIService = new SecurityUIService(apiServiceManager, credentialManager, new SecurityUIService.SecurityUICallback() {
+            @Override public SecurityUIService.MasterPasswordResult showMasterPasswordDialog() { return MainController.this.showMasterPasswordDialog(); }
+            @Override public void showSecurityDialog(String title, String message) { MainController.this.showSecurityDialog(title, message); }
+            @Override public void log(String message) { MainController.this.log(message); }
+            @Override public void updateSecurityStatus() { MainController.this.updateSecurityStatus(); }
+        });
+
+        aiServiceManager = new AIServiceManager(apiServiceManager, tradingOrchestrator, monitoringDashboardService, new AIServiceManager.AIUICallback() {
+            @Override public void log(String message) { MainController.this.log(message); }
+            @Override public void logAIStatus(String message) { MainController.this.logAIStatus(message); }
+            @Override public void initializeAIUI() { MainController.this.initializeAIUI(); }
+            @Override public void updateAIMasterControls(boolean enabled) { MainController.this.updateAIMasterControls(enabled); }
+            @Override public void addAIDecision(com.tradingbot.tinkoff.ai.TradingDecision decision) { MainController.this.addAIDecision(decision); }
+            @Override public void updateAIConfidence(double confidence) { MainController.this.updateAIConfidence(confidence); }
+            @Override public void updateAIStatus(boolean enabled) { MainController.this.updateAIStatus(enabled); }
+            @Override public void updateActiveStrategiesCount(int count) { MainController.this.updateActiveStrategiesCount(count); }
+            @Override public void updateAIRiskStatus(boolean highRisk) { MainController.this.updateAIRiskStatus(highRisk); }
+            @Override public void showAIDialog(String title, String message) { MainController.this.showAIDialog(title, message); }
+        });
+
+        // Initialize services
+        monitoringDashboardService.initialize();
+        aiServiceManager.initialize();
+
+        logger.info("✅ Все сервисы инициализированы");
+    }
+
+    private void updateSystemHealthStatusFromReport(com.tradingbot.tinkoff.monitoring.SystemHealthMonitor.SystemHealthReport report) {
+        Platform.runLater(() -> {
+            switch (report.getOverallStatus()) {
+                case HEALTHY:
+                    systemHealthLabel.setText("✅ Система: Здорова");
+                    systemHealthLabel.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
+                    break;
+                case WARNING:
+                    systemHealthLabel.setText("⚠️ Система: Предупреждения");
+                    systemHealthLabel.setStyle("-fx-text-fill: #f57c00; -fx-font-weight: bold;");
+                    break;
+                case CRITICAL:
+                    systemHealthLabel.setText("🚨 Система: Критические проблемы");
+                    systemHealthLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+                    break;
+                default:
+                    systemHealthLabel.setText("❓ Система: Статус неизвестен");
+                    systemHealthLabel.setStyle("-fx-text-fill: #757575; -fx-font-weight: normal;");
+            }
+        });
     }
 
     private void initializeSecurityAndMonitoring() {
@@ -531,27 +583,40 @@ public class MainController {
     }
 
     private void initializeCredentialManager(String token) throws Exception {
+        // Show master password dialog before API connection
+        MasterPasswordResult result = showMasterPasswordDialog();
+
+        if (result == null) {
+            throw new SecurityException("Мастер-пароль не введен");
+        }
+
         try {
-            // Initialize credential manager with a temporary secure password
-            char[] tempPassword = generateSecurePassword();
-            credentialManager.initialize(tempPassword);
+            boolean success = false;
+
+            if (result.isUnlock()) {
+                // Try to unlock with existing password
+                success = attemptUnlock(result.getPassword());
+                if (!success) {
+                    throw new SecurityException("Неверный мастер-пароль");
+                }
+            } else {
+                // Create new master password
+                success = createNewMasterPassword(result.getPassword());
+                if (!success) {
+                    throw new SecurityException("Не удалось создать новый мастер-пароль");
+                }
+            }
 
             // Store the token securely
             credentialManager.storeCredential("tinkoff.api.token", token);
 
-            // Clear the password from memory
-            Arrays.fill(tempPassword, '\0');
-
             log("🔒 Токен API сохранен безопасно");
         } catch (Exception e) {
             throw new SecurityException("Не удалось инициализировать менеджер учетных данных", e);
+        } finally {
+            // Clear the password from memory
+            Arrays.fill(result.getPassword(), '\0');
         }
-    }
-
-    private char[] generateSecurePassword() {
-        byte[] randomBytes = new byte[32];
-        new java.security.SecureRandom().nextBytes(randomBytes);
-        return java.util.Base64.getEncoder().encodeToString(randomBytes).toCharArray();
     }
 
     private void loadInstruments() {
@@ -1300,6 +1365,190 @@ public class MainController {
                 "• Управлить сохраненными токенами\n" +
                 "• Настроить автоматическую блокировку\n" +
                 "• Просмотреть журнал безопасности");
+    }
+
+    /**
+     * Shows master password dialog with unlock/create tabs
+     */
+    private MasterPasswordResult showMasterPasswordDialog() {
+        // Create the custom dialog
+        Dialog<MasterPasswordResult> dialog = new Dialog<>();
+        dialog.setTitle("Мастер-пароль");
+        dialog.setHeaderText("Введите мастер-пароль для разблокировки или создайте новый");
+
+        // Set the button types
+        ButtonType cancelButton = new ButtonType("Отмена", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(cancelButton);
+
+        // Create tabs
+        TabPane tabPane = new TabPane();
+        Tab unlockTab = new Tab("Разблокировать");
+        Tab createTab = new Tab("Создать");
+        tabPane.getTabs().addAll(unlockTab, createTab);
+
+        // Create unlock tab content
+        PasswordField unlockPasswordField = new PasswordField();
+        unlockPasswordField.setPromptText("Введите мастер-пароль");
+        Label unlockErrorLabel = new Label();
+        unlockErrorLabel.setTextFill(javafx.scene.paint.Color.RED);
+        unlockErrorLabel.setManaged(false);
+
+        VBox unlockVBox = new VBox(10, unlockPasswordField, unlockErrorLabel);
+        unlockVBox.setPadding(new javafx.geometry.Insets(20));
+        unlockTab.setContent(unlockVBox);
+
+        // Create create tab content
+        PasswordField newPasswordField = new PasswordField();
+        newPasswordField.setPromptText("Придумайте надежный пароль");
+        PasswordField confirmPasswordField = new PasswordField();
+        confirmPasswordField.setPromptText("Повторите пароль");
+        Label createErrorLabel = new Label();
+        createErrorLabel.setTextFill(javafx.scene.paint.Color.RED);
+        createErrorLabel.setManaged(false);
+
+        VBox createVBox = new VBox(10, newPasswordField, confirmPasswordField, createErrorLabel);
+        createVBox.setPadding(new javafx.geometry.Insets(20));
+        createTab.setContent(createVBox);
+
+        // Set dialog content
+        dialog.getDialogPane().setContent(tabPane);
+        dialog.setResizable(true);
+
+        // Convert the result when the unlock button is clicked
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == cancelButton) {
+                return null;
+            }
+
+            Tab selectedTab = tabPane.getSelectionModel().getSelectedItem();
+            if (selectedTab == unlockTab) {
+                char[] password = unlockPasswordField.getText().toCharArray();
+                return new MasterPasswordResult(password, true);
+            } else if (selectedTab == createTab) {
+                String newPassword = newPasswordField.getText();
+                String confirmPassword = confirmPasswordField.getText();
+
+                // Validate passwords
+                if (newPassword.length() < 8) {
+                    createErrorLabel.setText("Пароль должен содержать минимум 8 символов");
+                    createErrorLabel.setManaged(true);
+                    return null;
+                }
+
+                if (!newPassword.equals(confirmPassword)) {
+                    createErrorLabel.setText("Пароли не совпадают");
+                    createErrorLabel.setManaged(true);
+                    return null;
+                }
+
+                char[] password = newPassword.toCharArray();
+                return new MasterPasswordResult(password, false);
+            }
+            return null;
+        });
+
+        // Add unlock and create buttons
+        Button unlockButton = new Button("Разблокировать");
+        Button createButton = new Button("Создать");
+
+        unlockButton.setOnAction(e -> {
+            if (unlockPasswordField.getText().length() >= 8) {
+                char[] password = unlockPasswordField.getText().toCharArray();
+                dialog.setResult(new MasterPasswordResult(password, true));
+            } else {
+                unlockErrorLabel.setText("Введите пароль (минимум 8 символов)");
+                unlockErrorLabel.setManaged(true);
+            }
+        });
+
+        createButton.setOnAction(e -> {
+            String newPassword = newPasswordField.getText();
+            String confirmPassword = confirmPasswordField.getText();
+
+            // Validate passwords
+            if (newPassword.length() < 8) {
+                createErrorLabel.setText("Пароль должен содержать минимум 8 символов");
+                createErrorLabel.setManaged(true);
+                return;
+            }
+
+            if (!newPassword.equals(confirmPassword)) {
+                createErrorLabel.setText("Пароли не совпадают");
+                createErrorLabel.setManaged(true);
+                return;
+            }
+
+            char[] password = newPassword.toCharArray();
+            dialog.setResult(new MasterPasswordResult(password, false));
+        });
+
+        // Add buttons to button bar
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK);
+        Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.setVisible(false); // Hide the default OK button
+
+        // Add custom buttons to the bottom
+        HBox buttonBox = new HBox(10, unlockButton, createButton);
+        buttonBox.setAlignment(Pos.CENTER_RIGHT);
+        buttonBox.setPadding(new javafx.geometry.Insets(10));
+        VBox content = new VBox(tabPane, buttonBox);
+        dialog.getDialogPane().setContent(content);
+
+        // Show the dialog and wait for response
+        return dialog.showAndWait().orElse(null);
+    }
+
+    /**
+     * Attempts to unlock the credential manager with the provided password
+     */
+    private boolean attemptUnlock(char[] password) {
+        try {
+            boolean unlocked = credentialManager.unlock(password);
+            if (unlocked) {
+                log("🔒 Менеджер учетных данных успешно разблокирован");
+                updateSecurityStatus();
+            }
+            return unlocked;
+        } catch (Exception e) {
+            logger.error("Failed to unlock credential manager", e);
+            return false;
+        }
+    }
+
+    /**
+     * Creates a new master password and initializes the credential manager
+     */
+    private boolean createNewMasterPassword(char[] password) {
+        try {
+            credentialManager.initialize(password);
+            log("✅ Новый мастер-пароль успешно создан");
+            updateSecurityStatus();
+            return true;
+        } catch (Exception e) {
+            logger.error("Failed to create new master password", e);
+            return false;
+        }
+    }
+
+    /**
+     * Result class for master password dialog
+     */
+    private static class MasterPasswordResult {
+        private final char[] password;
+        private final boolean isUnlock;
+
+        public MasterPasswordResult(char[] password, boolean isUnlock) {
+            this.password = password;
+            this.isUnlock = isUnlock;
+        }
+
+        public char[] getPassword() {
+            return password;
+        }
+
+        public boolean isUnlock() {
+            return isUnlock;
+        }
     }
 
     @FXML
