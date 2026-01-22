@@ -9,6 +9,7 @@ com\tradingbot\tinkoff\strategy\MultiStrategyManager.class
 com\tradingbot\tinkoff\model\OrderInfo.class
 com\tradingbot\tinkoff\strategy\StrategyConfig$StrategyConfigBuilder.class
 com\tradingbot\tinkoff\model\TradingSignal.class
+com\tradingbot\tinkoff\controller\BacktestController$2.class
 com\tradingbot\tinkoff\TinkoffTradingBotApplication.class
 com\tradingbot\tinkoff\model\TradableInstrument.class
 com\tradingbot\tinkoff\model\TradingSignal$Trend.class
@@ -33,6 +34,8 @@ com\tradingbot\tinkoff\backtest\BacktestTrade$TradeType.class
 com\tradingbot\tinkoff\strategy\StrategyConfig.class
 com\tradingbot\tinkoff\tracking\SignalTracker.class
 com\tradingbot\tinkoff\api\HttpLoggingInterceptor.class
+com\tradingbot\tinkoff\controller\BacktestController$1.class
+com\tradingbot\tinkoff\controller\BacktestController.class
 com\tradingbot\tinkoff\risk\RiskManager.class
 com\tradingbot\tinkoff\controller\MainController$2.class
 com\tradingbot\tinkoff\strategy\VWAPEMAStrategy.class

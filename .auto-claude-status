@@ -3,23 +3,23 @@
   "spec": "002-strategy-backtesting-engine",
   "state": "building",
   "subtasks": {
-    "completed": 6,
+    "completed": 9,
     "total": 17,
     "in_progress": 1,
     "failed": 0
   },
   "phase": {
-    "current": "Performance Metrics Calculation",
+    "current": "JavaFX UI Integration",
     "id": null,
-    "total": 3
+    "total": 4
   },
   "workers": {
     "active": 0,
     "max": 1
   },
   "session": {
-    "number": 6,
+    "number": 9,
     "started_at": "2026-01-22T16:47:38.209959"
   },
-  "last_update": "2026-01-22T17:03:23.636960"
+  "last_update": "2026-01-22T17:13:48.680287"
 }

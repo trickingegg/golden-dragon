@@ -20,6 +20,7 @@ F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-bac
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\adapter\DataAdapter.java
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\tracking\SignalTracker.java
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\model\TradableInstrument.java
+F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\controller\BacktestController.java
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\monitoring\ApiUsageMonitor.java
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\Launcher.java
 F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\src\main\java\com\tradingbot\tinkoff\model\PositionInfo.java
