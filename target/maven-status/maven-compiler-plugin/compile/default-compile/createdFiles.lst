@@ -16,6 +16,7 @@ com\tradingbot\tinkoff\backtest\BacktestTrade$TradeStatus.class
 com\tradingbot\tinkoff\adapter\DataAdapter.class
 com\tradingbot\tinkoff\tracking\SignalTracker$SignalResult.class
 com\tradingbot\tinkoff\api\TinkoffApiConnector$1.class
+com\tradingbot\tinkoff\backtest\BacktestMetrics.class
 com\tradingbot\tinkoff\controller\MainController$3.class
 com\tradingbot\tinkoff\strategy\VWAPEMAStrategy$TrendDirection.class
 com\tradingbot\tinkoff\tracking\SignalTracker$TrackedSignal.class
