@@ -2,6 +2,7 @@ package com.tradingbot.tinkoff.controller;
 
 import com.tradingbot.tinkoff.TinkoffTradingBotApplication;
 import com.tradingbot.tinkoff.api.TinkoffApiConnector;
+import com.tradingbot.tinkoff.config.ConfigManager;
 import com.tradingbot.tinkoff.config.UserConfig;
 import com.tradingbot.tinkoff.model.OrderInfo;
 import com.tradingbot.tinkoff.model.TradableInstrument;
@@ -129,6 +130,10 @@ public class MainController {
     private ScheduledExecutorService orderUpdateScheduler; // <<-- ДОБАВЛЕНО
     private ScheduledFuture<?> orderUpdateFuture; // <<-- ДОБАВЛЕНО
 
+    // Configuration save debouncing
+    private ScheduledExecutorService configSaveScheduler;
+    private ScheduledFuture<?> configSaveFuture;
+
     @FXML
     public void initialize() {
         logger.info("🔧 Инициализация UI...");
@@ -173,6 +178,17 @@ public class MainController {
             t.setDaemon(true);
             return t;
         });
+
+        // Initialize configuration save scheduler
+        configSaveScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Config-Saver");
+            t.setDaemon(true);
+            return t;
+        });
+
+        // Setup configuration change listeners
+        setupConfigurationListeners();
+
         logger.info("✅ UI инициализирован.");
     }
 
@@ -433,6 +449,34 @@ public class MainController {
         stopPositionUpdates();
         setTradingState(false);
         log("✅ Все стратегии остановлены.");
+    }
+
+    /**
+     * Cleanup method to be called when application is closing.
+     * Shuts down all executor services gracefully.
+     */
+    public void shutdown() {
+        logger.info("🛑 Shutting down MainController resources...");
+
+        // Stop all active processors
+        activeProcessors.values().forEach(InstrumentProcessor::stop);
+        activeProcessors.clear();
+
+        // Shutdown schedulers
+        if (orderUpdateScheduler != null) {
+            orderUpdateScheduler.shutdownNow();
+        }
+        if (positionUpdateScheduler != null) {
+            positionUpdateScheduler.shutdownNow();
+        }
+        if (configSaveScheduler != null) {
+            configSaveScheduler.shutdownNow();
+        }
+
+        // Shutdown background executor
+        backgroundExecutor.shutdownNow();
+
+        logger.info("✅ MainController resources cleaned up");
     }
 
     private void startPositionUpdates() {
@@ -742,11 +786,14 @@ public class MainController {
     /**
      * Restores favorite instruments by matching saved FIGIs with loaded instruments.
      * Called after instruments are loaded from the API.
+     * Also restores strategy selections.
      *
      * @param loadedInstruments the list of instruments loaded from the API
      */
     private void restoreFavoriteInstruments(List<TradableInstrument> loadedInstruments) {
         if (savedInstrumentFigis == null || savedInstrumentFigis.isEmpty()) {
+            // Still try to restore strategy selections even if no instruments
+            restoreStrategySelections();
             return;
         }
 
@@ -773,8 +820,132 @@ public class MainController {
             // Clear saved FIGIs after restoration to prevent duplicates on reconnection
             savedInstrumentFigis = null;
 
+            // Also restore strategy selections
+            restoreStrategySelections();
+
         } catch (Exception e) {
             logger.error("Failed to restore favorite instruments", e);
+        }
+    }
+
+    /**
+     * Restores strategy selections from saved configuration.
+     */
+    private void restoreStrategySelections() {
+        try {
+            UserConfig config = TinkoffTradingBotApplication.getUserConfig();
+            if (config == null || config.getStrategyParameters() == null) {
+                return;
+            }
+
+            Object savedStrategiesObj = config.getStrategyParameters().get("selectedStrategies");
+            if (savedStrategiesObj instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> savedStrategies = (List<String>) savedStrategiesObj;
+
+                // Restore strategy selections in the ListView
+                for (String strategyName : savedStrategies) {
+                    int index = strategyListView.getItems().indexOf(strategyName);
+                    if (index >= 0) {
+                        strategyListView.getSelectionModel().select(index);
+                    }
+                }
+
+                if (!savedStrategies.isEmpty()) {
+                    logger.info("✅ Restored {} strategy selections from configuration", savedStrategies.size());
+                }
+            }
+
+        } catch (Exception e) {
+            logger.error("Failed to restore strategy selections", e);
+        }
+    }
+
+    /**
+     * Sets up listeners on UI components to automatically save configuration when changes occur.
+     * Implements debouncing to avoid excessive file I/O operations.
+     */
+    private void setupConfigurationListeners() {
+        // Listen to API token changes
+        tokenField.textProperty().addListener((observable, oldValue, newValue) -> {
+            logger.debug("Token field changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        // Listen to favorite instruments list changes
+        favoriteInstruments.addListener((javafx.collections.ListChangeListener<TradableInstrument>) change -> {
+            logger.debug("Favorite instruments changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        // Listen to strategy selection changes
+        strategyListView.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
+            logger.debug("Strategy selection changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        logger.info("✅ Configuration auto-save listeners set up");
+    }
+
+    /**
+     * Debounced configuration save method.
+     * Delays the actual save operation by 1 second after the last change to avoid excessive I/O.
+     */
+    private void saveConfigDebounced() {
+        // Cancel any pending save operation
+        if (configSaveFuture != null && !configSaveFuture.isDone()) {
+            configSaveFuture.cancel(false);
+        }
+
+        // Schedule a new save operation to execute after 1 second
+        configSaveFuture = configSaveScheduler.schedule(() -> {
+            try {
+                saveCurrentConfiguration();
+            } catch (Exception e) {
+                logger.error("Failed to save configuration", e);
+            }
+        }, 1, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Saves the current UI state to configuration file.
+     * Collects all relevant settings from UI components and persists them.
+     */
+    private void saveCurrentConfiguration() {
+        try {
+            // Get the current configuration or create a new one
+            UserConfig currentConfig = TinkoffTradingBotApplication.getUserConfig();
+            if (currentConfig == null) {
+                currentConfig = UserConfig.getDefaultConfig();
+            }
+
+            // Update configuration with current UI state
+            currentConfig.setApiToken(tokenField.getText());
+
+            // Save favorite instruments as FIGIs
+            List<String> favoriteFigis = favoriteInstruments.stream()
+                    .map(TradableInstrument::identifier)
+                    .collect(Collectors.toList());
+            currentConfig.setSelectedInstruments(favoriteFigis);
+
+            // Save selected strategies
+            List<String> selectedStrategies = new ArrayList<>(strategyListView.getSelectionModel().getSelectedItems());
+            if (!selectedStrategies.isEmpty()) {
+                currentConfig.getStrategyParameters().put("selectedStrategies", selectedStrategies);
+            }
+
+            // Save using ConfigManager
+            boolean saved = ConfigManager.getInstance().saveConfig(currentConfig);
+            if (saved) {
+                logger.info("✅ Configuration saved successfully");
+                // Update the application's config reference
+                TinkoffTradingBotApplication.setUserConfig(currentConfig);
+            } else {
+                logger.warn("⚠️ Failed to save configuration");
+            }
+
+        } catch (Exception e) {
+            logger.error("Error saving configuration", e);
         }
     }
 
