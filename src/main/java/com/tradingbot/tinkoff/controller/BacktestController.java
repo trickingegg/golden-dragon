@@ -42,6 +42,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 import javafx.stage.FileChooser;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.ButtonType;
+import javafx.scene.layout.GridPane;
+import javafx.geometry.Insets;
+import java.util.ArrayList;
+import java.util.Optional;
+import java.util.Comparator;
+import javafx.stage.Stage;
 
 /**
  * Контроллер для интерфейса бэктестирования стратегий
@@ -62,6 +70,7 @@ public class BacktestController {
     @FXML private Button stopBacktestButton;
     @FXML private Button exportButton;
     @FXML private Button clearButton;
+    @FXML private Button compareParametersButton;
 
     @FXML private TableView<BacktestTrade> tradesTable;
     @FXML private TableColumn<BacktestTrade, Integer> tradeIdColumn;
@@ -695,6 +704,330 @@ public class BacktestController {
     }
 
     /**
+     * Обработчик кнопки "Сравнить параметры"
+     */
+    @FXML
+    private void handleCompareParameters() {
+        logger.info("📊 Запуск сравнения параметров...");
+
+        // Валидация: проверяем, что заполнены основные поля
+        if (!validateInputs()) {
+            return;
+        }
+
+        // Создаем диалог для ввода параметров
+        Dialog<List<ParameterSet>> dialog = createParameterComparisonDialog();
+        Optional<List<ParameterSet>> result = dialog.showAndWait();
+
+        result.ifPresent(parameterSets -> {
+            if (parameterSets.isEmpty()) {
+                showError("Ошибка", "Не заданы наборы параметров для сравнения");
+                return;
+            }
+
+            // Запускаем сравнение в фоновом потоке
+            backgroundExecutor.submit(() -> runParameterComparison(parameterSets));
+        });
+    }
+
+    /**
+     * Создает диалог для ввода наборов параметров
+     */
+    private Dialog<List<ParameterSet>> createParameterComparisonDialog() {
+        Dialog<List<ParameterSet>> dialog = new Dialog<>();
+        dialog.setTitle("Сравнение параметров");
+        dialog.setHeaderText("Укажите наборы параметров для сравнения");
+
+        ButtonType runButtonType = new ButtonType("Запустить", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(runButtonType, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(20, 150, 10, 10));
+
+        // Создаем поля для 5 наборов параметров
+        TextField[] capitalFields = new TextField[5];
+        TextField[] commissionFields = new TextField[5];
+        TextField[] positionSizeFields = new TextField[5];
+
+        grid.add(new Label("Набор"), 0, 0);
+        grid.add(new Label("Капитал"), 1, 0);
+        grid.add(new Label("Комиссия"), 2, 0);
+        grid.add(new Label("Размер позиции"), 3, 0);
+
+        for (int i = 0; i < 5; i++) {
+            grid.add(new Label("#" + (i + 1)), 0, i + 1);
+
+            capitalFields[i] = new TextField();
+            capitalFields[i].setPromptText("100000");
+            capitalFields[i].setPrefWidth(100);
+            grid.add(capitalFields[i], 1, i + 1);
+
+            commissionFields[i] = new TextField();
+            commissionFields[i].setPromptText("0.0005");
+            commissionFields[i].setPrefWidth(100);
+            grid.add(commissionFields[i], 2, i + 1);
+
+            positionSizeFields[i] = new TextField();
+            positionSizeFields[i].setPromptText("1");
+            positionSizeFields[i].setPrefWidth(100);
+            grid.add(positionSizeFields[i], 3, i + 1);
+        }
+
+        // Заполняем первый набор текущими значениями
+        capitalFields[0].setText(initialCapitalField.getText());
+        commissionFields[0].setText(commissionRateField.getText());
+        positionSizeFields[0].setText(positionSizeField.getText());
+
+        dialog.getDialogPane().setContent(grid);
+
+        // Конвертируем результат в список параметров
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == runButtonType) {
+                List<ParameterSet> sets = new ArrayList<>();
+                for (int i = 0; i < 5; i++) {
+                    String capital = capitalFields[i].getText();
+                    String commission = commissionFields[i].getText();
+                    String posSize = positionSizeFields[i].getText();
+
+                    if (!capital.isEmpty() && !commission.isEmpty() && !posSize.isEmpty()) {
+                        try {
+                            ParameterSet set = new ParameterSet(
+                                    "Набор #" + (i + 1),
+                                    new BigDecimal(capital),
+                                    Double.parseDouble(commission),
+                                    Integer.parseInt(posSize)
+                            );
+                            sets.add(set);
+                        } catch (NumberFormatException e) {
+                            logger.warn("⚠️ Неверный формат параметров в наборе #{}", i + 1);
+                        }
+                    }
+                }
+                return sets;
+            }
+            return null;
+        });
+
+        return dialog;
+    }
+
+    /**
+     * Запускает сравнение для различных наборов параметров
+     */
+    private void runParameterComparison(List<ParameterSet> parameterSets) {
+        Platform.runLater(() -> {
+            statusLabel.setText("Сравнение параметров: 0/" + parameterSets.size());
+            backtestProgressIndicator.setVisible(true);
+            runBacktestButton.setDisable(true);
+            compareParametersButton.setDisable(true);
+        });
+
+        List<ComparisonResult> results = new ArrayList<>();
+        int completed = 0;
+
+        // Загружаем исторические данные один раз для всех сравнений
+        TradableInstrument instrument = instrumentComboBox.getValue();
+        LocalDate startDate = startDatePicker.getValue();
+        LocalDate endDate = endDatePicker.getValue();
+        CandleInterval interval = intervalComboBox.getValue();
+
+        try {
+            // Загрузка исторических данных
+            long daysBetween = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+            List<HistoricCandle> allCandles = apiConnector.getHistoricCandles(
+                    instrument.identifier(), (int) daysBetween, interval);
+
+            Instant from = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant();
+            Instant to = endDate.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant();
+
+            List<HistoricCandle> candles = allCandles.stream()
+                    .filter(c -> {
+                        Instant candleTime = TinkoffApiConnector.timestampToInstant(c.getTime());
+                        return !candleTime.isBefore(from) && !candleTime.isAfter(to);
+                    })
+                    .collect(Collectors.toList());
+
+            if (candles == null || candles.isEmpty()) {
+                Platform.runLater(() -> {
+                    showError("Ошибка", "Не удалось загрузить исторические данные");
+                    backtestProgressIndicator.setVisible(false);
+                    runBacktestButton.setDisable(false);
+                    compareParametersButton.setDisable(false);
+                });
+                return;
+            }
+
+            BarSeries barSeries = buildBarSeries(candles, instrument.name());
+
+            // Запускаем бэктест для каждого набора параметров
+            for (ParameterSet params : parameterSets) {
+                try {
+                    Platform.runLater(() -> appendLog("Запуск бэктеста: " + params.name));
+
+                    // Создаем движок бэктеста с параметрами
+                    BacktestEngine engine = new BacktestEngine(
+                            params.initialCapital,
+                            new BigDecimal(String.valueOf(params.commissionRate)),
+                            params.positionSize
+                    );
+
+                    // Запускаем бэктест
+                    VWAPEMAStrategy strategy = new VWAPEMAStrategy(barSeries);
+                    BacktestResult result = engine.runBacktest(barSeries, strategy, instrument);
+
+                    // Сохраняем результат
+                    results.add(new ComparisonResult(params, result));
+
+                    completed++;
+                    final int currentCompleted = completed;
+                    Platform.runLater(() -> {
+                        statusLabel.setText("Сравнение параметров: " + currentCompleted + "/" + parameterSets.size());
+                        appendLog("✅ Завершен: " + params.name);
+                    });
+
+                } catch (Exception e) {
+                    logger.error("❌ Ошибка при выполнении бэктеста: {}", params.name, e);
+                    Platform.runLater(() -> appendLog("❌ Ошибка: " + params.name + " - " + e.getMessage()));
+                }
+            }
+
+        } catch (Exception e) {
+            logger.error("❌ Ошибка при загрузке данных для сравнения", e);
+            Platform.runLater(() -> {
+                showError("Ошибка", "Не удалось загрузить исторические данные: " + e.getMessage());
+            });
+        }
+
+        // Показываем результаты сравнения
+        Platform.runLater(() -> {
+            backtestProgressIndicator.setVisible(false);
+            runBacktestButton.setDisable(false);
+            compareParametersButton.setDisable(false);
+            statusLabel.setText("Сравнение завершено");
+
+            if (!results.isEmpty()) {
+                showComparisonResults(results);
+            }
+        });
+    }
+
+    /**
+     * Отображает результаты сравнения параметров
+     */
+    private void showComparisonResults(List<ComparisonResult> results) {
+        // Сортируем по доходности (лучшие вначале)
+        results.sort(Comparator.comparing((ComparisonResult r) ->
+                r.result.getMetrics() != null ? r.result.getMetrics().getTotalReturnPercent() : BigDecimal.ZERO
+        ).reversed());
+
+        // Создаем диалог с результатами
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Результаты сравнения");
+        dialog.setHeaderText("Сравнение " + results.size() + " наборов параметров");
+
+        // Создаем таблицу с результатами
+        TableView<ComparisonResult> table = new TableView<>();
+        table.setItems(FXCollections.observableArrayList(results));
+
+        TableColumn<ComparisonResult, String> nameCol = new TableColumn<>("Набор");
+        nameCol.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().params.name));
+        nameCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> capitalCol = new TableColumn<>("Капитал");
+        capitalCol.setCellValueFactory(cellData ->
+                new SimpleStringProperty(cellData.getValue().params.initialCapital.toString()));
+        capitalCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> commissionCol = new TableColumn<>("Комиссия");
+        commissionCol.setCellValueFactory(cellData ->
+                new SimpleStringProperty(String.format("%.4f", cellData.getValue().params.commissionRate)));
+        commissionCol.setPrefWidth(80);
+
+        TableColumn<ComparisonResult, String> returnCol = new TableColumn<>("Доходность %");
+        returnCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? formatDecimal(metrics.getTotalReturnPercent()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        returnCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> tradesCol = new TableColumn<>("Сделок");
+        tradesCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? String.valueOf(metrics.getTotalTrades()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        tradesCol.setPrefWidth(80);
+
+        TableColumn<ComparisonResult, String> winRateCol = new TableColumn<>("Win Rate %");
+        winRateCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? formatDouble(metrics.getWinRate()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        winRateCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> profitFactorCol = new TableColumn<>("Profit Factor");
+        profitFactorCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? formatDecimal(metrics.getProfitFactor()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        profitFactorCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> maxDDCol = new TableColumn<>("Max DD %");
+        maxDDCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? formatDecimal(metrics.getMaxDrawdownPercent()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        maxDDCol.setPrefWidth(100);
+
+        TableColumn<ComparisonResult, String> sharpeCol = new TableColumn<>("Sharpe Ratio");
+        sharpeCol.setCellValueFactory(cellData -> {
+            BacktestMetrics metrics = cellData.getValue().result.getMetrics();
+            String value = metrics != null ? formatDouble(metrics.getSharpeRatio()) : "-";
+            return new SimpleStringProperty(value);
+        });
+        sharpeCol.setPrefWidth(100);
+
+        table.getColumns().addAll(nameCol, capitalCol, commissionCol, returnCol, tradesCol,
+                winRateCol, profitFactorCol, maxDDCol, sharpeCol);
+
+        table.setPrefHeight(400);
+        table.setPrefWidth(900);
+
+        dialog.getDialogPane().setContent(table);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        // Добавляем кнопку для загрузки лучшего набора
+        ButtonType loadBestButton = new ButtonType("Загрузить лучший", ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().getButtonTypes().add(loadBestButton);
+
+        dialog.setOnCloseRequest(event -> {
+            Button loadButton = (Button) dialog.getDialogPane().lookupButton(loadBestButton);
+            if (loadButton != null && event.getTarget() == loadButton) {
+                if (!results.isEmpty()) {
+                    ComparisonResult best = results.get(0);
+                    Platform.runLater(() -> {
+                        initialCapitalField.setText(best.params.initialCapital.toString());
+                        commissionRateField.setText(String.valueOf(best.params.commissionRate));
+                        positionSizeField.setText(String.valueOf(best.params.positionSize));
+                        appendLog("✅ Загружены параметры лучшего набора: " + best.params.name);
+                    });
+                }
+            }
+        });
+
+        appendLog("📊 Лучший результат: " + results.get(0).params.name +
+                " с доходностью " + formatDecimal(results.get(0).result.getMetrics().getTotalReturnPercent()) + "%");
+
+        dialog.showAndWait();
+    }
+
+    /**
      * Обработчик кнопки "Очистить"
      */
     @FXML
@@ -801,5 +1134,35 @@ public class BacktestController {
         logger.info("🛑 Завершение работы BacktestController...");
         isRunning = false;
         backgroundExecutor.shutdownNow();
+    }
+
+    /**
+     * Набор параметров для сравнения
+     */
+    private static class ParameterSet {
+        final String name;
+        final BigDecimal initialCapital;
+        final double commissionRate;
+        final int positionSize;
+
+        ParameterSet(String name, BigDecimal initialCapital, double commissionRate, int positionSize) {
+            this.name = name;
+            this.initialCapital = initialCapital;
+            this.commissionRate = commissionRate;
+            this.positionSize = positionSize;
+        }
+    }
+
+    /**
+     * Результат сравнения параметров
+     */
+    private static class ComparisonResult {
+        final ParameterSet params;
+        final BacktestResult result;
+
+        ComparisonResult(ParameterSet params, BacktestResult result) {
+            this.params = params;
+            this.result = result;
+        }
     }
 }
