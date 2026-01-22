@@ -13,6 +13,8 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.chart.LineChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,6 +83,7 @@ public class BacktestController {
     @FXML private TextArea backtestLogArea;
     @FXML private ProgressIndicator backtestProgressIndicator;
     @FXML private Label statusLabel;
+    @FXML private LineChart<String, Number> equityChart;
 
     private final ObservableList<BacktestTrade> trades = FXCollections.observableArrayList();
     private final ExecutorService backgroundExecutor = Executors.newCachedThreadPool(r -> {
@@ -430,6 +433,47 @@ public class BacktestController {
             largestWinLabel.setText(formatMoney(metrics.getLargestWin()));
             largestLossLabel.setText(formatMoney(metrics.getLargestLoss()));
         }
+
+        // Обновление графика капитала
+        updateEquityChart(result);
+    }
+
+    /**
+     * Обновление графика кривой капитала
+     */
+    private void updateEquityChart(BacktestResult result) {
+        if (equityChart == null || result == null) {
+            return;
+        }
+
+        // Очистка предыдущих данных
+        equityChart.getData().clear();
+
+        // Создание серии данных для графика
+        XYChart.Series<String, Number> equitySeries = new XYChart.Series<>();
+        equitySeries.setName("Капитал");
+
+        // Начальная точка с начальным капиталом
+        equitySeries.getData().add(new XYChart.Data<>("0", result.getInitialCapital()));
+
+        // Добавление точек по каждой закрытой сделке
+        BigDecimal currentCapital = result.getInitialCapital();
+        int tradeNumber = 0;
+
+        List<BacktestTrade> closedTrades = result.getTrades().stream()
+                .filter(trade -> trade.getStatus() == BacktestTrade.TradeStatus.CLOSED)
+                .collect(Collectors.toList());
+
+        for (BacktestTrade trade : closedTrades) {
+            tradeNumber++;
+            currentCapital = currentCapital.add(trade.getProfitLoss());
+            equitySeries.getData().add(new XYChart.Data<>(String.valueOf(tradeNumber), currentCapital));
+        }
+
+        // Добавление серии на график
+        equityChart.getData().add(equitySeries);
+
+        logger.info("📈 График капитала обновлен: {} точек данных", equitySeries.getData().size());
     }
 
     /**
@@ -482,6 +526,11 @@ public class BacktestController {
         avgLossLabel.setText("-");
         largestWinLabel.setText("-");
         largestLossLabel.setText("-");
+
+        // Очистка графика
+        if (equityChart != null) {
+            equityChart.getData().clear();
+        }
     }
 
     /**
