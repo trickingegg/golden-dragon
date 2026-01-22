@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.548" tests="11" errors="0" skipped="0" failures="0">
+  <properties>
+    <property name="java.specification.version" value="21"/>
+    <property name="sun.cpu.isalist" value="amd64"/>
+    <property name="sun.jnu.encoding" value="Cp1251"/>
+    <property name="java.class.path" value="F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence\target\test-classes;F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence\target\classes;C:\Users\trick\.m2\repository\ru\tinkoff\piapi\java-sdk-core\1.32\java-sdk-core-1.32.jar;C:\Users\trick\.m2\repository\ru\tinkoff\piapi\java-sdk-grpc-contract\1.32\java-sdk-grpc-contract-1.32.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-protobuf\1.71.0\grpc-protobuf-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\code\findbugs\jsr305\3.0.2\jsr305-3.0.2.jar;C:\Users\trick\.m2\repository\com\google\protobuf\protobuf-java\3.25.5\protobuf-java-3.25.5.jar;C:\Users\trick\.m2\repository\com\google\api\grpc\proto-google-common-protos\2.51.0\proto-google-common-protos-2.51.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-protobuf-lite\1.71.0\grpc-protobuf-lite-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-stub\1.71.0\grpc-stub-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-netty-shaded\1.71.0\grpc-netty-shaded-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-util\1.71.0\grpc-util-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-core\1.71.0\grpc-core-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\code\gson\gson\2.11.0\gson-2.11.0.jar;C:\Users\trick\.m2\repository\com\google\android\annotations\4.1.1.4\annotations-4.1.1.4.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-context\1.71.0\grpc-context-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\guava\guava\33.3.1-android\guava-33.3.1-android.jar;C:\Users\trick\.m2\repository\com\google\guava\failureaccess\1.0.2\failureaccess-1.0.2.jar;C:\Users\trick\.m2\repository\com\google\guava\listenablefuture\9999.0-empty-to-avoid-conflict-with-guava\listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar;C:\Users\trick\.m2\repository\com\google\j2objc\j2objc-annotations\3.0.0\j2objc-annotations-3.0.0.jar;C:\Users\trick\.m2\repository\com\google\errorprone\error_prone_annotations\2.30.0\error_prone_annotations-2.30.0.jar;C:\Users\trick\.m2\repository\io\perfmark\perfmark-api\0.27.0\perfmark-api-0.27.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-api\1.71.0\grpc-api-1.71.0.jar;C:\Users\trick\.m2\repository\org\codehaus\mojo\animal-sniffer-annotations\1.24\animal-sniffer-annotations-1.24.jar;C:\Users\trick\.m2\repository\io\smallrye\reactive\mutiny\1.3.1\mutiny-1.3.1.jar;C:\Users\trick\.m2\repository\org\reactivestreams\reactive-streams\1.0.3\reactive-streams-1.0.3.jar;C:\Users\trick\.m2\repository\io\smallrye\common\smallrye-common-annotation\1.8.0\smallrye-common-annotation-1.8.0.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-all\1.7.1\resilience4j-all-1.7.1.jar;C:\Users\trick\.m2\repository\io\vavr\vavr\0.10.2\vavr-0.10.2.jar;C:\Users\trick\.m2\repository\io\vavr\vavr-match\0.10.2\vavr-match-0.10.2.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-cache\1.7.1\resilience4j-cache-1.7.1.jar;C:\Users\trick\.m2\repository\javax\cache\cache-api\1.1.0\cache-api-1.1.0.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-timelimiter\1.7.1\resilience4j-timelimiter-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-retry\1.7.1\resilience4j-retry-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-core\1.7.1\resilience4j-core-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-circuitbreaker\1.7.1\resilience4j-circuitbreaker-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-ratelimiter\1.7.1\resilience4j-ratelimiter-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-bulkhead\1.7.1\resilience4j-bulkhead-1.7.1.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-controls\21.0.2\javafx-controls-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-controls\21.0.2\javafx-controls-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-graphics\21.0.2\javafx-graphics-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-graphics\21.0.2\javafx-graphics-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-base\21.0.2\javafx-base-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-base\21.0.2\javafx-base-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\projectlombok\lombok\1.18.30\lombok-1.18.30.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-fxml\21.0.2\javafx-fxml-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-fxml\21.0.2\javafx-fxml-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-web\21.0.2\javafx-web-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-web\21.0.2\javafx-web-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-media\21.0.2\javafx-media-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-media\21.0.2\javafx-media-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\ta4j\ta4j-core\0.18\ta4j-core-0.18.jar;C:\Users\trick\.m2\repository\org\postgresql\postgresql\42.7.1\postgresql-42.7.1.jar;C:\Users\trick\.m2\repository\org\checkerframework\checker-qual\3.41.0\checker-qual-3.41.0.jar;C:\Users\trick\.m2\repository\com\zaxxer\HikariCP\5.0.1\HikariCP-5.0.1.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.16.0\jackson-databind-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.16.0\jackson-annotations-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.16.0\jackson-core-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.16.0\jackson-datatype-jsr310-2.16.0.jar;C:\Users\trick\.m2\repository\ch\qos\logback\logback-classic\1.4.11\logback-classic-1.4.11.jar;C:\Users\trick\.m2\repository\ch\qos\logback\logback-core\1.4.11\logback-core-1.4.11.jar;C:\Users\trick\.m2\repository\org\slf4j\slf4j-api\2.0.9\slf4j-api-2.0.9.jar;C:\Users\trick\.m2\repository\org\codehaus\janino\janino\3.1.12\janino-3.1.12.jar;C:\Users\trick\.m2\repository\org\codehaus\janino\commons-compiler\3.1.12\commons-compiler-3.1.12.jar;C:\Users\trick\.m2\repository\org\apache\commons\commons-lang3\3.13.0\commons-lang3-3.13.0.jar;C:\Users\trick\.m2\repository\org\apache\commons\commons-math3\3.6.1\commons-math3-3.6.1.jar;C:\Users\trick\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\trick\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\trick\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.10\kotlin-stdlib-common-1.9.10.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.8.21\kotlin-stdlib-jdk8-1.8.21.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.8.21\kotlin-stdlib-1.8.21.jar;C:\Users\trick\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.8.21\kotlin-stdlib-jdk7-1.8.21.jar;C:\Users\trick\.m2\repository\com\squareup\okhttp3\logging-interceptor\4.12.0\logging-interceptor-4.12.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter\5.10.0\junit-jupiter-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-api\5.10.0\junit-jupiter-api-5.10.0.jar;C:\Users\trick\.m2\repository\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;C:\Users\trick\.m2\repository\org\junit\platform\junit-platform-commons\1.10.0\junit-platform-commons-1.10.0.jar;C:\Users\trick\.m2\repository\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-params\5.10.0\junit-jupiter-params-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-engine\5.10.0\junit-jupiter-engine-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\platform\junit-platform-engine\1.10.0\junit-platform-engine-1.10.0.jar;C:\Users\trick\.m2\repository\org\mockito\mockito-core\5.7.0\mockito-core-5.7.0.jar;C:\Users\trick\.m2\repository\net\bytebuddy\byte-buddy\1.14.9\byte-buddy-1.14.9.jar;C:\Users\trick\.m2\repository\net\bytebuddy\byte-buddy-agent\1.14.9\byte-buddy-agent-1.14.9.jar;C:\Users\trick\.m2\repository\org\objenesis\objenesis\3.3\objenesis-3.3.jar;C:\Users\trick\.m2\repository\org\testfx\testfx-junit5\4.0.18\testfx-junit5-4.0.18.jar;C:\Users\trick\.m2\repository\org\testfx\testfx-core\4.0.18\testfx-core-4.0.18.jar;C:\Users\trick\.m2\repository\org\osgi\org.osgi.core\6.0.0\org.osgi.core-6.0.0.jar;C:\Users\trick\.m2\repository\org\hamcrest\hamcrest\2.1\hamcrest-2.1.jar;C:\Users\trick\.m2\repository\org\assertj\assertj-core\3.13.2\assertj-core-3.13.2.jar;"/>
+    <property name="java.vm.vendor" value="Oracle Corporation"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="user.variant" value=""/>
+    <property name="java.vendor.url" value="https://java.oracle.com/"/>
+    <property name="user.timezone" value="Europe/Moscow"/>
+    <property name="os.name" value="Windows 10"/>
+    <property name="java.vm.specification.version" value="21"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="user.country" value="RU"/>
+    <property name="sun.boot.library.path" value="C:\Program Files\Java\jdk-21\bin"/>
+    <property name="sun.java.command" value="C:\Users\trick\AppData\Local\Temp\surefire8985489233583724345\surefirebooter-20260122152810777_3.jar C:\Users\trick\AppData\Local\Temp\surefire8985489233583724345 2026-01-22T15-28-10_662-jvmRun1 surefire-20260122152810777_1tmp surefire_0-20260122152810777_2tmp"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="test" value="ConfigManagerTest"/>
+    <property name="surefire.test.class.path" value="F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence\target\test-classes;F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence\target\classes;C:\Users\trick\.m2\repository\ru\tinkoff\piapi\java-sdk-core\1.32\java-sdk-core-1.32.jar;C:\Users\trick\.m2\repository\ru\tinkoff\piapi\java-sdk-grpc-contract\1.32\java-sdk-grpc-contract-1.32.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-protobuf\1.71.0\grpc-protobuf-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\code\findbugs\jsr305\3.0.2\jsr305-3.0.2.jar;C:\Users\trick\.m2\repository\com\google\protobuf\protobuf-java\3.25.5\protobuf-java-3.25.5.jar;C:\Users\trick\.m2\repository\com\google\api\grpc\proto-google-common-protos\2.51.0\proto-google-common-protos-2.51.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-protobuf-lite\1.71.0\grpc-protobuf-lite-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-stub\1.71.0\grpc-stub-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-netty-shaded\1.71.0\grpc-netty-shaded-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-util\1.71.0\grpc-util-1.71.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-core\1.71.0\grpc-core-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\code\gson\gson\2.11.0\gson-2.11.0.jar;C:\Users\trick\.m2\repository\com\google\android\annotations\4.1.1.4\annotations-4.1.1.4.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-context\1.71.0\grpc-context-1.71.0.jar;C:\Users\trick\.m2\repository\com\google\guava\guava\33.3.1-android\guava-33.3.1-android.jar;C:\Users\trick\.m2\repository\com\google\guava\failureaccess\1.0.2\failureaccess-1.0.2.jar;C:\Users\trick\.m2\repository\com\google\guava\listenablefuture\9999.0-empty-to-avoid-conflict-with-guava\listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar;C:\Users\trick\.m2\repository\com\google\j2objc\j2objc-annotations\3.0.0\j2objc-annotations-3.0.0.jar;C:\Users\trick\.m2\repository\com\google\errorprone\error_prone_annotations\2.30.0\error_prone_annotations-2.30.0.jar;C:\Users\trick\.m2\repository\io\perfmark\perfmark-api\0.27.0\perfmark-api-0.27.0.jar;C:\Users\trick\.m2\repository\io\grpc\grpc-api\1.71.0\grpc-api-1.71.0.jar;C:\Users\trick\.m2\repository\org\codehaus\mojo\animal-sniffer-annotations\1.24\animal-sniffer-annotations-1.24.jar;C:\Users\trick\.m2\repository\io\smallrye\reactive\mutiny\1.3.1\mutiny-1.3.1.jar;C:\Users\trick\.m2\repository\org\reactivestreams\reactive-streams\1.0.3\reactive-streams-1.0.3.jar;C:\Users\trick\.m2\repository\io\smallrye\common\smallrye-common-annotation\1.8.0\smallrye-common-annotation-1.8.0.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-all\1.7.1\resilience4j-all-1.7.1.jar;C:\Users\trick\.m2\repository\io\vavr\vavr\0.10.2\vavr-0.10.2.jar;C:\Users\trick\.m2\repository\io\vavr\vavr-match\0.10.2\vavr-match-0.10.2.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-cache\1.7.1\resilience4j-cache-1.7.1.jar;C:\Users\trick\.m2\repository\javax\cache\cache-api\1.1.0\cache-api-1.1.0.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-timelimiter\1.7.1\resilience4j-timelimiter-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-retry\1.7.1\resilience4j-retry-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-core\1.7.1\resilience4j-core-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-circuitbreaker\1.7.1\resilience4j-circuitbreaker-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-ratelimiter\1.7.1\resilience4j-ratelimiter-1.7.1.jar;C:\Users\trick\.m2\repository\io\github\resilience4j\resilience4j-bulkhead\1.7.1\resilience4j-bulkhead-1.7.1.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-controls\21.0.2\javafx-controls-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-controls\21.0.2\javafx-controls-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-graphics\21.0.2\javafx-graphics-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-graphics\21.0.2\javafx-graphics-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-base\21.0.2\javafx-base-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-base\21.0.2\javafx-base-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\projectlombok\lombok\1.18.30\lombok-1.18.30.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-fxml\21.0.2\javafx-fxml-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-fxml\21.0.2\javafx-fxml-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-web\21.0.2\javafx-web-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-web\21.0.2\javafx-web-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-media\21.0.2\javafx-media-21.0.2.jar;C:\Users\trick\.m2\repository\org\openjfx\javafx-media\21.0.2\javafx-media-21.0.2-win.jar;C:\Users\trick\.m2\repository\org\ta4j\ta4j-core\0.18\ta4j-core-0.18.jar;C:\Users\trick\.m2\repository\org\postgresql\postgresql\42.7.1\postgresql-42.7.1.jar;C:\Users\trick\.m2\repository\org\checkerframework\checker-qual\3.41.0\checker-qual-3.41.0.jar;C:\Users\trick\.m2\repository\com\zaxxer\HikariCP\5.0.1\HikariCP-5.0.1.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-databind\2.16.0\jackson-databind-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-annotations\2.16.0\jackson-annotations-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\core\jackson-core\2.16.0\jackson-core-2.16.0.jar;C:\Users\trick\.m2\repository\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.16.0\jackson-datatype-jsr310-2.16.0.jar;C:\Users\trick\.m2\repository\ch\qos\logback\logback-classic\1.4.11\logback-classic-1.4.11.jar;C:\Users\trick\.m2\repository\ch\qos\logback\logback-core\1.4.11\logback-core-1.4.11.jar;C:\Users\trick\.m2\repository\org\slf4j\slf4j-api\2.0.9\slf4j-api-2.0.9.jar;C:\Users\trick\.m2\repository\org\codehaus\janino\janino\3.1.12\janino-3.1.12.jar;C:\Users\trick\.m2\repository\org\codehaus\janino\commons-compiler\3.1.12\commons-compiler-3.1.12.jar;C:\Users\trick\.m2\repository\org\apache\commons\commons-lang3\3.13.0\commons-lang3-3.13.0.jar;C:\Users\trick\.m2\repository\org\apache\commons\commons-math3\3.6.1\commons-math3-3.6.1.jar;C:\Users\trick\.m2\repository\com\squareup\okhttp3\okhttp\4.12.0\okhttp-4.12.0.jar;C:\Users\trick\.m2\repository\com\squareup\okio\okio\3.6.0\okio-3.6.0.jar;C:\Users\trick\.m2\repository\com\squareup\okio\okio-jvm\3.6.0\okio-jvm-3.6.0.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-common\1.9.10\kotlin-stdlib-common-1.9.10.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk8\1.8.21\kotlin-stdlib-jdk8-1.8.21.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib\1.8.21\kotlin-stdlib-1.8.21.jar;C:\Users\trick\.m2\repository\org\jetbrains\annotations\13.0\annotations-13.0.jar;C:\Users\trick\.m2\repository\org\jetbrains\kotlin\kotlin-stdlib-jdk7\1.8.21\kotlin-stdlib-jdk7-1.8.21.jar;C:\Users\trick\.m2\repository\com\squareup\okhttp3\logging-interceptor\4.12.0\logging-interceptor-4.12.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter\5.10.0\junit-jupiter-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-api\5.10.0\junit-jupiter-api-5.10.0.jar;C:\Users\trick\.m2\repository\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;C:\Users\trick\.m2\repository\org\junit\platform\junit-platform-commons\1.10.0\junit-platform-commons-1.10.0.jar;C:\Users\trick\.m2\repository\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-params\5.10.0\junit-jupiter-params-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\jupiter\junit-jupiter-engine\5.10.0\junit-jupiter-engine-5.10.0.jar;C:\Users\trick\.m2\repository\org\junit\platform\junit-platform-engine\1.10.0\junit-platform-engine-1.10.0.jar;C:\Users\trick\.m2\repository\org\mockito\mockito-core\5.7.0\mockito-core-5.7.0.jar;C:\Users\trick\.m2\repository\net\bytebuddy\byte-buddy\1.14.9\byte-buddy-1.14.9.jar;C:\Users\trick\.m2\repository\net\bytebuddy\byte-buddy-agent\1.14.9\byte-buddy-agent-1.14.9.jar;C:\Users\trick\.m2\repository\org\objenesis\objenesis\3.3\objenesis-3.3.jar;C:\Users\trick\.m2\repository\org\testfx\testfx-junit5\4.0.18\testfx-junit5-4.0.18.jar;C:\Users\trick\.m2\repository\org\testfx\testfx-core\4.0.18\testfx-core-4.0.18.jar;C:\Users\trick\.m2\repository\org\osgi\org.osgi.core\6.0.0\org.osgi.core-6.0.0.jar;C:\Users\trick\.m2\repository\org\hamcrest\hamcrest\2.1\hamcrest-2.1.jar;C:\Users\trick\.m2\repository\org\assertj\assertj-core\3.13.2\assertj-core-3.13.2.jar;"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="C:\Users\trick\AppData\Local\Temp\junit15501750553836387670"/>
+    <property name="user.language" value="ru"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2025-07-15"/>
+    <property name="java.home" value="C:\Program Files\Java\jdk-21"/>
+    <property name="file.separator" value="\"/>
+    <property name="basedir" value="F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence"/>
+    <property name="java.vm.compressedOopsMode" value="Zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="surefire.real.class.path" value="C:\Users\trick\AppData\Local\Temp\surefire8985489233583724345\surefirebooter-20260122152810777_3.jar"/>
+    <property name="user.script" value=""/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="java.runtime.version" value="21.0.8+12-LTS-250"/>
+    <property name="user.name" value="trick"/>
+    <property name="stdout.encoding" value="Cp1251"/>
+    <property name="path.separator" value=";"/>
+    <property name="os.version" value="10.0"/>
+    <property name="java.runtime.name" value="Java(TM) SE Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="java.vm.name" value="Java HotSpot(TM) 64-Bit Server VM"/>
+    <property name="localRepository" value="C:\Users\trick\.m2\repository"/>
+    <property name="java.vendor.url.bug" value="https://bugreport.java.com/bugreport/"/>
+    <property name="java.io.tmpdir" value="C:\Users\trick\AppData\Local\Temp\"/>
+    <property name="java.version" value="21.0.8"/>
+    <property name="user.dir" value="F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\003-configuration-persistence"/>
+    <property name="os.arch" value="amd64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="sun.os.patch.level" value=""/>
+    <property name="native.encoding" value="Cp1251"/>
+    <property name="java.library.path" value="C:\Program Files\Java\jdk-21\bin;C:\WINDOWS\Sun\Java\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\Users\trick\bin;C:\Program Files\Git\mingw64\bin;C:\Program Files\Git\usr\local\bin;C:\Program Files\Git\usr\bin;C:\Program Files\Git\usr\bin;C:\Program Files\Git\mingw64\bin;C:\Program Files\Git\usr\bin;C:\Users\trick\bin;C:\Users\trick\AppData\Local\Programs\auto-claude-ui\resources\python-site-packages\pywin32_system32;C:\Program Files\Common Files\Oracle\Java\javapath;C:\Program Files\Java\jdk-21\bin;C:\Program Files (x86)\Common Files\Oracle\Java\javapath;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\Program Files\Java\jdk-17.0.2+8\bin;C:\Program Files\Git\cmd;F:\Programs\apache-maven-3.9.8\bin;C:\Program;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\Docker\Docker\resources\bin;A:\programs\gradle-8.14-bin\gradle-8.14\bin;A:\programs\Void\bin;C:\Program Files\nodejs;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Program Files\GitHub CLI;F:\MCP\UV;C:\Users\trick\AppData\Local\Programs\Python\Python310\Scripts;C:\Users\trick\AppData\Local\Programs\Python\Python310;C:\Users\trick\AppData\Local\Microsoft\WindowsApps;C:\Users\trick\AppData\Local\GitHubDesktop\bin;C:\Program Files\Azure Data Studio\bin;F:\Programs\IntelliJ IDEA 2022.1.2\bin;A:\programs\Microsoft VS Code\bin;C:\Users\trick\.lmstudio\bin;A:\programs\cursor\resources\app\bin;C:\Users\trick\AppData\Roaming\npm;C:\Users\trick\AppData\Local\Programs\Ollama;C:\Program Files\Git\usr\bin\vendor_perl;C:\Program Files\Git\usr\bin\core_perl;."/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="Cp1251"/>
+    <property name="java.vendor" value="Oracle Corporation"/>
+    <property name="java.vm.version" value="21.0.8+12-LTS-250"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
+    <property name="java.class.version" value="65.0"/>
+  </properties>
+  <testcase name="testGetConfigPath" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.423">
+    <system-out><![CDATA[15:28:11,304 |-INFO in ch.qos.logback.classic.LoggerContext[default] - This is logback-classic version 1.4.11
+15:28:11,305 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - No custom configurators were discovered as a service.
+15:28:11,305 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - Trying to configure with ch.qos.logback.classic.joran.SerializedModelConfigurator
+15:28:11,306 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - Constructed configurator of type class ch.qos.logback.classic.joran.SerializedModelConfigurator
+15:28:11,319 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback-test.scmo]
+15:28:11,319 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback.scmo]
+15:28:11,324 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - ch.qos.logback.classic.joran.SerializedModelConfigurator.configure() call lasted 14 milliseconds. ExecutionStatus=INVOKE_NEXT_IF_ANY
+15:28:11,324 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - Trying to configure with ch.qos.logback.classic.util.DefaultJoranConfigurator
+15:28:11,324 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - Constructed configurator of type class ch.qos.logback.classic.util.DefaultJoranConfigurator
+15:28:11,324 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback-test.xml]
+15:28:11,326 |-INFO in ch.qos.logback.classic.LoggerContext[default] - Found resource [logback.xml] at [file:/F:/INTELLIJ%20projects/golden-dragon/.auto-claude/worktrees/tasks/003-configuration-persistence/target/classes/logback.xml]
+15:28:11,386 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [CONSOLE]
+15:28:11,386 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.core.ConsoleAppender]
+15:28:11,390 |-INFO in ch.qos.logback.core.model.processor.ImplicitModelHandler - Assuming default type [ch.qos.logback.classic.encoder.PatternLayoutEncoder] for [encoder] property
+15:28:11,408 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [FILE]
+15:28:11,408 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.core.rolling.RollingFileAppender]
+15:28:11,412 |-WARN in ch.qos.logback.core.model.processor.ImplicitModelHandler - Ignoring unknown property [maxFileSize] in [ch.qos.logback.core.rolling.TimeBasedRollingPolicy]
+15:28:11,416 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@1659286984 - setting totalSizeCap to 1 GB
+15:28:11,417 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@1659286984 - No compression will be used
+15:28:11,418 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@1659286984 - Will use the pattern logs/trading-bot-%d{yyyy-MM-dd}.%i.log for the active file
+15:28:11,420 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - The date pattern is 'yyyy-MM-dd' from file name pattern 'logs/trading-bot-%d{yyyy-MM-dd}.%i.log'.
+15:28:11,420 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Roll-over at midnight.
+15:28:11,421 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Setting initial period to 2026-01-22T08:57:05.423Z
+15:28:11,421 |-ERROR in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Filename pattern [logs/trading-bot-%d{yyyy-MM-dd}.%i.log] contains an integer token converter, i.e. %i, INCOMPATIBLE with this configuration. Remove it.
+15:28:11,421 |-WARN in c.q.l.core.rolling.TimeBasedRollingPolicy@1659286984 - Subcomponent did not start. TimeBasedRollingPolicy will not start.
+15:28:11,422 |-INFO in ch.qos.logback.core.model.processor.ImplicitModelHandler - Assuming default type [ch.qos.logback.classic.encoder.PatternLayoutEncoder] for [encoder] property
+15:28:11,422 |-WARN in ch.qos.logback.core.rolling.RollingFileAppender[FILE] - TriggeringPolicy has not started. RollingFileAppender will not start
+15:28:11,422 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - Processing appender named [SIGNALS]
+15:28:11,422 |-INFO in ch.qos.logback.core.model.processor.AppenderModelHandler - About to instantiate appender of type [ch.qos.logback.core.rolling.RollingFileAppender]
+15:28:11,422 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@1064905627 - No compression will be used
+15:28:11,422 |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@1064905627 - Will use the pattern logs/trading-signals-%d{yyyy-MM-dd}.log for the active file
+15:28:11,422 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - The date pattern is 'yyyy-MM-dd' from file name pattern 'logs/trading-signals-%d{yyyy-MM-dd}.log'.
+15:28:11,422 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Roll-over at midnight.
+15:28:11,423 |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Setting initial period to 2026-01-22T08:57:05.423Z
+15:28:11,423 |-INFO in ch.qos.logback.core.model.processor.ImplicitModelHandler - Assuming default type [ch.qos.logback.classic.encoder.PatternLayoutEncoder] for [encoder] property
+15:28:11,424 |-INFO in ch.qos.logback.core.model.processor.ImplicitModelHandler - Assuming default type [ch.qos.logback.classic.boolex.JaninoEventEvaluator] for [evaluator] property
+15:28:11,567 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[SIGNALS] - Active log file name: logs/trading-signals.log
+15:28:11,567 |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[SIGNALS] - File property is set to [logs/trading-signals.log]
+15:28:11,568 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting level of logger [com.tradingbot.tinkoff.strategy] to INFO
+15:28:11,569 |-INFO in ch.qos.logback.classic.model.processor.LoggerModelHandler - Setting additivity of logger [com.tradingbot.tinkoff.strategy] to false
+15:28:11,570 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [CONSOLE] to Logger[com.tradingbot.tinkoff.strategy]
+15:28:11,570 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [SIGNALS] to Logger[com.tradingbot.tinkoff.strategy]
+15:28:11,570 |-INFO in ch.qos.logback.classic.model.processor.RootLoggerModelHandler - Setting level of ROOT logger to INFO
+15:28:11,570 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [CONSOLE] to Logger[ROOT]
+15:28:11,570 |-INFO in ch.qos.logback.core.model.processor.AppenderRefModelHandler - Attaching appender named [FILE] to Logger[ROOT]
+15:28:11,570 |-INFO in ch.qos.logback.core.model.processor.DefaultProcessor@7b8233cd - End of configuration.
+15:28:11,570 |-INFO in ch.qos.logback.classic.joran.JoranConfigurator@4b20ca2b - Registering current configuration as safe fallback point
+15:28:11,570 |-INFO in ch.qos.logback.classic.util.ContextInitializer@1bb564e2 - ch.qos.logback.classic.util.DefaultJoranConfigurator.configure() call lasted 246 milliseconds. ExecutionStatus=DO_NOT_INVOKE_NEXT_IF_ANY
+
+2026-01-22 15:28:11.654 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit6195151274402938160\.tinkoff-trading-bot
+]]></system-out>
+  </testcase>
+  <testcase name="testSaveNullConfig" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.004">
+    <system-out><![CDATA[2026-01-22 15:28:11.668 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit15350350533868108383\.tinkoff-trading-bot
+2026-01-22 15:28:11.668 [main] WARN  c.t.tinkoff.config.ConfigManager - Attempted to save null configuration, ignoring
+]]></system-out>
+  </testcase>
+  <testcase name="testLoadConfigNoFile" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.005">
+    <system-out><![CDATA[2026-01-22 15:28:11.671 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit4880381466806333884\.tinkoff-trading-bot
+2026-01-22 15:28:11.672 [main] INFO  c.t.tinkoff.config.ConfigManager - Configuration file not found, using defaults: C:\Users\trick\AppData\Local\Temp\junit4880381466806333884\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testConfigDirectoryCreation" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.002">
+    <system-out><![CDATA[2026-01-22 15:28:11.676 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit3262283793561235888\.tinkoff-trading-bot
+]]></system-out>
+  </testcase>
+  <testcase name="testBigDecimalPrecision" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.057">
+    <system-out><![CDATA[2026-01-22 15:28:11.679 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit1781667605171298809\.tinkoff-trading-bot
+2026-01-22 15:28:11.712 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit1781667605171298809\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.734 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit1781667605171298809\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testLoadIncompleteJson" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.005">
+    <system-out><![CDATA[2026-01-22 15:28:11.737 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit3369625466478653005\.tinkoff-trading-bot
+2026-01-22 15:28:11.740 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit3369625466478653005\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testSaveAndLoadConfig" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.009">
+    <system-out><![CDATA[2026-01-22 15:28:11.743 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit227087216799977353\.tinkoff-trading-bot
+2026-01-22 15:28:11.748 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit227087216799977353\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.749 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit227087216799977353\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testMultipleSaves" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.008">
+    <system-out><![CDATA[2026-01-22 15:28:11.752 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit2230690296718963142\.tinkoff-trading-bot
+2026-01-22 15:28:11.755 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit2230690296718963142\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.756 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit2230690296718963142\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.757 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit2230690296718963142\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.757 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit2230690296718963142\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testLoadCorruptedJson" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.006">
+    <system-out><![CDATA[2026-01-22 15:28:11.760 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit1027930901822229700\.tinkoff-trading-bot
+2026-01-22 15:28:11.762 [main] ERROR c.t.tinkoff.config.ConfigManager - Failed to load configuration from: C:\Users\trick\AppData\Local\Temp\junit1027930901822229700\.tinkoff-trading-bot\config.json. Using defaults.
+com.fasterxml.jackson.core.JsonParseException: Unexpected character ('t' (code 116)): was expecting double-quote to start field name
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 4]
+	at com.fasterxml.jackson.core.JsonParser._constructError(JsonParser.java:2481)
+	at com.fasterxml.jackson.core.base.ParserMinimalBase._reportError(ParserMinimalBase.java:752)
+	at com.fasterxml.jackson.core.base.ParserMinimalBase._reportUnexpectedChar(ParserMinimalBase.java:676)
+	at com.fasterxml.jackson.core.json.UTF8StreamJsonParser._handleOddName(UTF8StreamJsonParser.java:2147)
+	at com.fasterxml.jackson.core.json.UTF8StreamJsonParser._parseName(UTF8StreamJsonParser.java:1797)
+	at com.fasterxml.jackson.core.json.UTF8StreamJsonParser.nextToken(UTF8StreamJsonParser.java:801)
+	at com.fasterxml.jackson.databind.deser.BeanDeserializer.deserialize(BeanDeserializer.java:177)
+	at com.fasterxml.jackson.databind.deser.DefaultDeserializationContext.readRootValue(DefaultDeserializationContext.java:342)
+	at com.fasterxml.jackson.databind.ObjectMapper._readMapAndClose(ObjectMapper.java:4899)
+	at com.fasterxml.jackson.databind.ObjectMapper.readValue(ObjectMapper.java:3711)
+	at com.tradingbot.tinkoff.config.ConfigManager.loadConfig(ConfigManager.java:74)
+	at com.tradingbot.tinkoff.config.ConfigManagerTest.testLoadCorruptedJson(ConfigManagerTest.java:188)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:728)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:156)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:147)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:103)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:92)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:86)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:218)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:214)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:139)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:151)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:155)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:155)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:198)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:169)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:93)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:141)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:57)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LazyLauncher.execute(LazyLauncher.java:56)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:184)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:148)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:122)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+]]></system-out>
+  </testcase>
+  <testcase name="testResetToDefaults" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.007">
+    <system-out><![CDATA[2026-01-22 15:28:11.766 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit10764305546030477679\.tinkoff-trading-bot
+2026-01-22 15:28:11.768 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit10764305546030477679\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.769 [main] INFO  c.t.tinkoff.config.ConfigManager - Resetting configuration to defaults
+2026-01-22 15:28:11.769 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully saved configuration to: C:\Users\trick\AppData\Local\Temp\junit10764305546030477679\.tinkoff-trading-bot\config.json
+2026-01-22 15:28:11.771 [main] INFO  c.t.tinkoff.config.ConfigManager - Successfully loaded configuration from: C:\Users\trick\AppData\Local\Temp\junit10764305546030477679\.tinkoff-trading-bot\config.json
+]]></system-out>
+  </testcase>
+  <testcase name="testGetInstance" classname="com.tradingbot.tinkoff.config.ConfigManagerTest" time="0.002">
+    <system-out><![CDATA[2026-01-22 15:28:11.773 [main] INFO  c.t.tinkoff.config.ConfigManager - Created configuration directory: C:\Users\trick\AppData\Local\Temp\junit15501750553836387670\.tinkoff-trading-bot
+]]></system-out>
+  </testcase>
+</testsuite>

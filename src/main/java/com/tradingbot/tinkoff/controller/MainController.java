@@ -1,6 +1,9 @@
 package com.tradingbot.tinkoff.controller;
 
+import com.tradingbot.tinkoff.TinkoffTradingBotApplication;
 import com.tradingbot.tinkoff.api.TinkoffApiConnector;
+import com.tradingbot.tinkoff.config.ConfigManager;
+import com.tradingbot.tinkoff.config.UserConfig;
 import com.tradingbot.tinkoff.model.OrderInfo;
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import com.tradingbot.tinkoff.model.TradingSignal;
@@ -31,6 +34,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,6 +59,7 @@ public class MainController {
     @FXML private Button stopButton;
     @FXML private Button connectButton;
     @FXML private Button depositButton;
+    @FXML private Button resetButton;
     @FXML private TextArea logTextArea;
     @FXML private TableView<TradingSignal> signalsTable;
     @FXML private TableColumn<TradingSignal, String> signalInstrumentColumn; // <<-- ДОБАВЛЕНО
@@ -101,6 +106,8 @@ public class MainController {
     private final ObservableList<TrackedPosition> openPositions = FXCollections.observableArrayList();
     private final ObservableList<TradableInstrument> favoriteInstruments = FXCollections.observableArrayList(); // <<-- ДОБАВЛЕНО
 
+    private List<String> savedInstrumentFigis; // <<-- ДОБАВЛЕНО: Store saved FIGIs for restoration
+
     private ScheduledExecutorService positionUpdateScheduler;
 
     private TinkoffApiConnector apiConnector;
@@ -124,6 +131,10 @@ public class MainController {
     private ScheduledExecutorService orderUpdateScheduler; // <<-- ДОБАВЛЕНО
     private ScheduledFuture<?> orderUpdateFuture; // <<-- ДОБАВЛЕНО
 
+    // Configuration save debouncing
+    private ScheduledExecutorService configSaveScheduler;
+    private ScheduledFuture<?> configSaveFuture;
+
     @FXML
     public void initialize() {
         logger.info("🔧 Инициализация UI...");
@@ -137,6 +148,9 @@ public class MainController {
                 CandleInterval.CANDLE_INTERVAL_5_MIN
         ));
         intervalChoiceBox.setValue(CandleInterval.CANDLE_INTERVAL_1_MIN);
+
+        // <<-- ДОБАВЛЕНО: Restore settings from UserConfig
+        restoreSettingsFromConfig();
 
         // <<-- ВАЖНО: Разрешаем множественный выбор в ListView
         instrumentListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -165,6 +179,17 @@ public class MainController {
             t.setDaemon(true);
             return t;
         });
+
+        // Initialize configuration save scheduler
+        configSaveScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Config-Saver");
+            t.setDaemon(true);
+            return t;
+        });
+
+        // Setup configuration change listeners
+        setupConfigurationListeners();
+
         logger.info("✅ UI инициализирован.");
     }
 
@@ -339,6 +364,10 @@ public class MainController {
             return;
         }
         instrumentListView.setItems(FXCollections.observableArrayList(instruments));
+
+        // <<-- ДОБАВЛЕНО: Restore favorite instruments from saved configuration
+        restoreFavoriteInstruments(instruments);
+
         log("✅ Список инструментов обновлен. Выберите один или несколько и нажмите 'Запуск'.");
     }
 
@@ -421,6 +450,34 @@ public class MainController {
         stopPositionUpdates();
         setTradingState(false);
         log("✅ Все стратегии остановлены.");
+    }
+
+    /**
+     * Cleanup method to be called when application is closing.
+     * Shuts down all executor services gracefully.
+     */
+    public void shutdown() {
+        logger.info("🛑 Shutting down MainController resources...");
+
+        // Stop all active processors
+        activeProcessors.values().forEach(InstrumentProcessor::stop);
+        activeProcessors.clear();
+
+        // Shutdown schedulers
+        if (orderUpdateScheduler != null) {
+            orderUpdateScheduler.shutdownNow();
+        }
+        if (positionUpdateScheduler != null) {
+            positionUpdateScheduler.shutdownNow();
+        }
+        if (configSaveScheduler != null) {
+            configSaveScheduler.shutdownNow();
+        }
+
+        // Shutdown background executor
+        backgroundExecutor.shutdownNow();
+
+        logger.info("✅ MainController resources cleaned up");
     }
 
     private void startPositionUpdates() {
@@ -623,6 +680,63 @@ public class MainController {
         }
     }
 
+    @FXML
+    private void handleResetToDefaults() {
+        logger.info("🔄 Reset to defaults requested by user");
+
+        // Show confirmation dialog
+        Alert confirmDialog = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmDialog.setTitle("Сброс настроек");
+        confirmDialog.setHeaderText("Вы уверены, что хотите сбросить все настройки?");
+        confirmDialog.setContentText("Все сохраненные настройки (токен API, избранные инструменты, выбранные стратегии) будут удалены и заменены значениями по умолчанию.");
+
+        confirmDialog.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                performReset();
+            } else {
+                log("ℹ️ Сброс настроек отменен пользователем.");
+                logger.info("Reset to defaults cancelled by user");
+            }
+        });
+    }
+
+    private void performReset() {
+        try {
+            logger.info("🔄 Performing reset to defaults");
+
+            // Reset configuration using ConfigManager
+            UserConfig defaultConfig = ConfigManager.getInstance().resetToDefaults();
+
+            // Update application's config reference
+            TinkoffTradingBotApplication.setUserConfig(defaultConfig);
+
+            // Reset UI components to default values
+            Platform.runLater(() -> {
+                // Clear token field
+                tokenField.setText("");
+
+                // Clear favorite instruments
+                favoriteInstruments.clear();
+
+                // Clear strategy selections
+                strategyListView.getSelectionModel().clearSelection();
+
+                // Reset interval to default
+                intervalChoiceBox.setValue(CandleInterval.CANDLE_INTERVAL_1_MIN);
+
+                // Clear any saved FIGIs
+                savedInstrumentFigis = null;
+
+                log("✅ Все настройки успешно сброшены до значений по умолчанию.");
+                logger.info("✅ Reset to defaults completed successfully");
+            });
+
+        } catch (Exception e) {
+            logger.error("Failed to reset to defaults", e);
+            Platform.runLater(() -> log("❌ Ошибка при сбросе настроек. См. логи для деталей."));
+        }
+    }
+
     private void fetchPortfolio() {
         if (apiConnector == null) return;
         apiMonitor.recordPortfolio();
@@ -695,6 +809,202 @@ public class MainController {
                 break;
         }
         return result;
+    }
+
+    /**
+     * Restores user settings from saved configuration.
+     * Called during initialization to populate UI with previously saved values.
+     */
+    private void restoreSettingsFromConfig() {
+        try {
+            UserConfig config = TinkoffTradingBotApplication.getUserConfig();
+            if (config == null) {
+                logger.warn("UserConfig is null, skipping settings restoration");
+                return;
+            }
+
+            // Restore API token
+            if (config.getApiToken() != null && !config.getApiToken().isEmpty()) {
+                tokenField.setText(config.getApiToken());
+                logger.info("✅ API token restored from configuration");
+            }
+
+            // Store selected instruments FIGIs for later restoration
+            // (will be restored after instruments are loaded from API)
+            if (config.getSelectedInstruments() != null && !config.getSelectedInstruments().isEmpty()) {
+                savedInstrumentFigis = new ArrayList<>(config.getSelectedInstruments());
+                logger.info("✅ Saved {} instrument FIGIs for restoration", savedInstrumentFigis.size());
+            }
+
+        } catch (Exception e) {
+            logger.error("Failed to restore settings from configuration", e);
+        }
+    }
+
+    /**
+     * Restores favorite instruments by matching saved FIGIs with loaded instruments.
+     * Called after instruments are loaded from the API.
+     * Also restores strategy selections.
+     *
+     * @param loadedInstruments the list of instruments loaded from the API
+     */
+    private void restoreFavoriteInstruments(List<TradableInstrument> loadedInstruments) {
+        if (savedInstrumentFigis == null || savedInstrumentFigis.isEmpty()) {
+            // Still try to restore strategy selections even if no instruments
+            restoreStrategySelections();
+            return;
+        }
+
+        try {
+            int restoredCount = 0;
+            for (String figi : savedInstrumentFigis) {
+                // Find matching instrument by FIGI
+                TradableInstrument matchingInstrument = loadedInstruments.stream()
+                        .filter(instrument -> figi.equals(instrument.identifier()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (matchingInstrument != null && !favoriteInstruments.contains(matchingInstrument)) {
+                    favoriteInstruments.add(matchingInstrument);
+                    restoredCount++;
+                }
+            }
+
+            if (restoredCount > 0) {
+                logger.info("✅ Restored {} favorite instruments from configuration", restoredCount);
+                log(String.format("⭐️ Восстановлено %d избранных инструментов из конфигурации.", restoredCount));
+            }
+
+            // Clear saved FIGIs after restoration to prevent duplicates on reconnection
+            savedInstrumentFigis = null;
+
+            // Also restore strategy selections
+            restoreStrategySelections();
+
+        } catch (Exception e) {
+            logger.error("Failed to restore favorite instruments", e);
+        }
+    }
+
+    /**
+     * Restores strategy selections from saved configuration.
+     */
+    private void restoreStrategySelections() {
+        try {
+            UserConfig config = TinkoffTradingBotApplication.getUserConfig();
+            if (config == null || config.getStrategyParameters() == null) {
+                return;
+            }
+
+            Object savedStrategiesObj = config.getStrategyParameters().get("selectedStrategies");
+            if (savedStrategiesObj instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> savedStrategies = (List<String>) savedStrategiesObj;
+
+                // Restore strategy selections in the ListView
+                for (String strategyName : savedStrategies) {
+                    int index = strategyListView.getItems().indexOf(strategyName);
+                    if (index >= 0) {
+                        strategyListView.getSelectionModel().select(index);
+                    }
+                }
+
+                if (!savedStrategies.isEmpty()) {
+                    logger.info("✅ Restored {} strategy selections from configuration", savedStrategies.size());
+                }
+            }
+
+        } catch (Exception e) {
+            logger.error("Failed to restore strategy selections", e);
+        }
+    }
+
+    /**
+     * Sets up listeners on UI components to automatically save configuration when changes occur.
+     * Implements debouncing to avoid excessive file I/O operations.
+     */
+    private void setupConfigurationListeners() {
+        // Listen to API token changes
+        tokenField.textProperty().addListener((observable, oldValue, newValue) -> {
+            logger.debug("Token field changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        // Listen to favorite instruments list changes
+        favoriteInstruments.addListener((javafx.collections.ListChangeListener<TradableInstrument>) change -> {
+            logger.debug("Favorite instruments changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        // Listen to strategy selection changes
+        strategyListView.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
+            logger.debug("Strategy selection changed, scheduling config save");
+            saveConfigDebounced();
+        });
+
+        logger.info("✅ Configuration auto-save listeners set up");
+    }
+
+    /**
+     * Debounced configuration save method.
+     * Delays the actual save operation by 1 second after the last change to avoid excessive I/O.
+     */
+    private void saveConfigDebounced() {
+        // Cancel any pending save operation
+        if (configSaveFuture != null && !configSaveFuture.isDone()) {
+            configSaveFuture.cancel(false);
+        }
+
+        // Schedule a new save operation to execute after 1 second
+        configSaveFuture = configSaveScheduler.schedule(() -> {
+            try {
+                saveCurrentConfiguration();
+            } catch (Exception e) {
+                logger.error("Failed to save configuration", e);
+            }
+        }, 1, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Saves the current UI state to configuration file.
+     * Collects all relevant settings from UI components and persists them.
+     */
+    private void saveCurrentConfiguration() {
+        try {
+            // Get the current configuration or create a new one
+            UserConfig currentConfig = TinkoffTradingBotApplication.getUserConfig();
+            if (currentConfig == null) {
+                currentConfig = UserConfig.getDefaultConfig();
+            }
+
+            // Update configuration with current UI state
+            currentConfig.setApiToken(tokenField.getText());
+
+            // Save favorite instruments as FIGIs
+            List<String> favoriteFigis = favoriteInstruments.stream()
+                    .map(TradableInstrument::identifier)
+                    .collect(Collectors.toList());
+            currentConfig.setSelectedInstruments(favoriteFigis);
+
+            // Save selected strategies
+            List<String> selectedStrategies = new ArrayList<>(strategyListView.getSelectionModel().getSelectedItems());
+            if (!selectedStrategies.isEmpty()) {
+                currentConfig.getStrategyParameters().put("selectedStrategies", selectedStrategies);
+            }
+
+            // Save using ConfigManager
+            boolean saved = ConfigManager.getInstance().saveConfig(currentConfig);
+            if (saved) {
+                logger.info("✅ Configuration saved successfully");
+                // Update the application's config reference
+                TinkoffTradingBotApplication.setUserConfig(currentConfig);
+            } else {
+                logger.warn("⚠️ Failed to save configuration");
+            }
+
+        } catch (Exception e) {
+            logger.error("Error saving configuration", e);
+        }
     }
 
     private void log(String message) {

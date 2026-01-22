@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.tradingbot.tinkoff.config.ConfigManagerTest
+-------------------------------------------------------------------------------
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.548 s -- in com.tradingbot.tinkoff.config.ConfigManagerTest

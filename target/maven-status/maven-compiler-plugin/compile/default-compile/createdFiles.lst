@@ -32,3 +32,6 @@ com\tradingbot\tinkoff\risk\RiskManager.class
 com\tradingbot\tinkoff\controller\MainController$2.class
 com\tradingbot\tinkoff\strategy\VWAPEMAStrategy.class
 com\tradingbot\tinkoff\risk\RiskManager$ValidationResult.class
+com\tradingbot\tinkoff\config\UserConfig.class
+com\tradingbot\tinkoff\config\ConfigManager.class
+com\tradingbot\tinkoff\config\UserConfig$UserConfigBuilder.class

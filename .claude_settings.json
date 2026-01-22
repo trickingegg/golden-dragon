@@ -1,0 +1,39 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Read(./**)",
+      "Write(./**)",
+      "Edit(./**)",
+      "Glob(./**)",
+      "Grep(./**)",
+      "Read(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence/**)",
+      "Write(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence/**)",
+      "Edit(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence/**)",
+      "Glob(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence/**)",
+      "Grep(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence/**)",
+      "Read(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence\\.auto-claude\\specs\\003-configuration-persistence/**)",
+      "Write(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence\\.auto-claude\\specs\\003-configuration-persistence/**)",
+      "Edit(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude\\worktrees\\tasks\\003-configuration-persistence\\.auto-claude\\specs\\003-configuration-persistence/**)",
+      "Read(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude/**)",
+      "Write(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude/**)",
+      "Edit(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude/**)",
+      "Glob(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude/**)",
+      "Grep(F:\\INTELLIJ projects\\golden-dragon\\.auto-claude/**)",
+      "Bash(*)",
+      "WebFetch(*)",
+      "WebSearch(*)",
+      "mcp__context7__resolve-library-id(*)",
+      "mcp__context7__get-library-docs(*)",
+      "mcp__graphiti-memory__search_nodes(*)",
+      "mcp__graphiti-memory__search_facts(*)",
+      "mcp__graphiti-memory__add_episode(*)",
+      "mcp__graphiti-memory__get_episodes(*)",
+      "mcp__graphiti-memory__get_entity_edge(*)"
+    ]
+  }
+}
