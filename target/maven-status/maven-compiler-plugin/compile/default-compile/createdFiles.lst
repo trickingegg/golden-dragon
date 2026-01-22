@@ -20,6 +20,7 @@ com\tradingbot\tinkoff\controller\MainController$3.class
 com\tradingbot\tinkoff\strategy\VWAPEMAStrategy$TrendDirection.class
 com\tradingbot\tinkoff\tracking\SignalTracker$TrackedSignal.class
 com\tradingbot\tinkoff\strategy\ScalpingMomentumStrategy.class
+com\tradingbot\tinkoff\backtest\BacktestResult.class
 com\tradingbot\tinkoff\model\TradingSignal$SignalType.class
 com\tradingbot\tinkoff\controller\MainController.class
 com\tradingbot\tinkoff\Launcher.class
@@ -34,4 +35,5 @@ com\tradingbot\tinkoff\risk\RiskManager.class
 com\tradingbot\tinkoff\controller\MainController$2.class
 com\tradingbot\tinkoff\strategy\VWAPEMAStrategy.class
 com\tradingbot\tinkoff\backtest\BacktestTrade.class
+com\tradingbot\tinkoff\backtest\BacktestResult$BacktestStatus.class
 com\tradingbot\tinkoff\risk\RiskManager$ValidationResult.class
