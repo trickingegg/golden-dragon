@@ -1,6 +1,8 @@
 package com.tradingbot.tinkoff.controller;
 
+import com.tradingbot.tinkoff.TinkoffTradingBotApplication;
 import com.tradingbot.tinkoff.api.TinkoffApiConnector;
+import com.tradingbot.tinkoff.config.UserConfig;
 import com.tradingbot.tinkoff.model.OrderInfo;
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import com.tradingbot.tinkoff.model.TradingSignal;
@@ -31,6 +33,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -101,6 +104,8 @@ public class MainController {
     private final ObservableList<TrackedPosition> openPositions = FXCollections.observableArrayList();
     private final ObservableList<TradableInstrument> favoriteInstruments = FXCollections.observableArrayList(); // <<-- ДОБАВЛЕНО
 
+    private List<String> savedInstrumentFigis; // <<-- ДОБАВЛЕНО: Store saved FIGIs for restoration
+
     private ScheduledExecutorService positionUpdateScheduler;
 
     private TinkoffApiConnector apiConnector;
@@ -137,6 +142,9 @@ public class MainController {
                 CandleInterval.CANDLE_INTERVAL_5_MIN
         ));
         intervalChoiceBox.setValue(CandleInterval.CANDLE_INTERVAL_1_MIN);
+
+        // <<-- ДОБАВЛЕНО: Restore settings from UserConfig
+        restoreSettingsFromConfig();
 
         // <<-- ВАЖНО: Разрешаем множественный выбор в ListView
         instrumentListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -339,6 +347,10 @@ public class MainController {
             return;
         }
         instrumentListView.setItems(FXCollections.observableArrayList(instruments));
+
+        // <<-- ДОБАВЛЕНО: Restore favorite instruments from saved configuration
+        restoreFavoriteInstruments(instruments);
+
         log("✅ Список инструментов обновлен. Выберите один или несколько и нажмите 'Запуск'.");
     }
 
@@ -695,6 +707,75 @@ public class MainController {
                 break;
         }
         return result;
+    }
+
+    /**
+     * Restores user settings from saved configuration.
+     * Called during initialization to populate UI with previously saved values.
+     */
+    private void restoreSettingsFromConfig() {
+        try {
+            UserConfig config = TinkoffTradingBotApplication.getUserConfig();
+            if (config == null) {
+                logger.warn("UserConfig is null, skipping settings restoration");
+                return;
+            }
+
+            // Restore API token
+            if (config.getApiToken() != null && !config.getApiToken().isEmpty()) {
+                tokenField.setText(config.getApiToken());
+                logger.info("✅ API token restored from configuration");
+            }
+
+            // Store selected instruments FIGIs for later restoration
+            // (will be restored after instruments are loaded from API)
+            if (config.getSelectedInstruments() != null && !config.getSelectedInstruments().isEmpty()) {
+                savedInstrumentFigis = new ArrayList<>(config.getSelectedInstruments());
+                logger.info("✅ Saved {} instrument FIGIs for restoration", savedInstrumentFigis.size());
+            }
+
+        } catch (Exception e) {
+            logger.error("Failed to restore settings from configuration", e);
+        }
+    }
+
+    /**
+     * Restores favorite instruments by matching saved FIGIs with loaded instruments.
+     * Called after instruments are loaded from the API.
+     *
+     * @param loadedInstruments the list of instruments loaded from the API
+     */
+    private void restoreFavoriteInstruments(List<TradableInstrument> loadedInstruments) {
+        if (savedInstrumentFigis == null || savedInstrumentFigis.isEmpty()) {
+            return;
+        }
+
+        try {
+            int restoredCount = 0;
+            for (String figi : savedInstrumentFigis) {
+                // Find matching instrument by FIGI
+                TradableInstrument matchingInstrument = loadedInstruments.stream()
+                        .filter(instrument -> figi.equals(instrument.identifier()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (matchingInstrument != null && !favoriteInstruments.contains(matchingInstrument)) {
+                    favoriteInstruments.add(matchingInstrument);
+                    restoredCount++;
+                }
+            }
+
+            if (restoredCount > 0) {
+                logger.info("✅ Restored {} favorite instruments from configuration", restoredCount);
+                log(String.format("⭐️ Восстановлено %d избранных инструментов из конфигурации.", restoredCount));
+            }
+
+            // Clear saved FIGIs after restoration to prevent duplicates on reconnection
+            savedInstrumentFigis = null;
+
+        } catch (Exception e) {
+            logger.error("Failed to restore favorite instruments", e);
+        }
     }
 
     private void log(String message) {
