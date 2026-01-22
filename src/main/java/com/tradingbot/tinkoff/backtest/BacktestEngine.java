@@ -104,9 +104,12 @@ public class BacktestEngine {
             // Финализация результата
             result.complete(BacktestResult.BacktestStatus.COMPLETED);
 
-            logger.info("✅ Бэктест {} завершен. Сделок: {}, Итоговый капитал: {}, P&L: {}",
+            // Рассчитываем метрики производительности
+            result.calculateMetrics();
+
+            logger.info("✅ Бэктест {} завершен. Сделок: {}, Итоговый капитал: {}, P&L: {}, Win Rate: {}%",
                     backtestId, result.getTotalTrades(), result.getFinalCapital(),
-                    result.getTotalProfitLoss());
+                    result.getTotalProfitLoss(), String.format("%.2f", result.getWinRate()));
 
         } catch (Exception e) {
             logger.error("❌ Ошибка во время бэктеста {}: {}", backtestId, e.getMessage(), e);

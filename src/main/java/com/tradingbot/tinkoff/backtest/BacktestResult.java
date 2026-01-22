@@ -46,6 +46,9 @@ public class BacktestResult {
     private BigDecimal averageWin;
     private BigDecimal averageLoss;
 
+    // Рассчитанные метрики производительности
+    private BacktestMetrics metrics;
+
     // Дополнительная информация
     private String notes;
     private int candlesProcessed;
@@ -147,6 +150,16 @@ public class BacktestResult {
      */
     public void complete(BacktestStatus status) {
         this.status = status;
+    }
+
+    /**
+     * Рассчитывает и сохраняет метрики производительности
+     * Вызывается после завершения бэктеста
+     */
+    public void calculateMetrics() {
+        this.metrics = new BacktestMetrics();
+        this.metrics.calculateBasicMetrics(this);
+        this.metrics.calculateAdvancedMetrics(this);
     }
 
     /**
