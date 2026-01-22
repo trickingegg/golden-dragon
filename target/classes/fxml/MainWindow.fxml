@@ -138,6 +138,11 @@
                     </TableView>
                 </content>
             </Tab>
+            <Tab text="Бэктест">
+                <content>
+                    <fx:include fx:id="backtestView" source="Backtest.fxml"/>
+                </content>
+            </Tab>
         </tabs>
     </TabPane>
 
