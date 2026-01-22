@@ -1,5 +1,7 @@
 package com.tradingbot.tinkoff;
 
+import com.tradingbot.tinkoff.config.ConfigManager;
+import com.tradingbot.tinkoff.config.UserConfig;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -13,10 +15,15 @@ import java.io.IOException;
 public class TinkoffTradingBotApplication extends Application {
 
     private static final Logger logger = LoggerFactory.getLogger(TinkoffTradingBotApplication.class);
+    private static UserConfig userConfig;
 
     @Override
     public void start(Stage primaryStage) {
         try {
+            // Load user configuration before initializing UI
+            userConfig = ConfigManager.getInstance().loadConfig();
+            logger.info("Загружена конфигурация пользователя");
+
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/MainWindow.fxml"));
             VBox root = loader.load();
 
@@ -37,6 +44,26 @@ public class TinkoffTradingBotApplication extends Application {
         logger.info("Завершение работы приложения.");
         // Корректное завершение потоков будет в MainController
         System.exit(0);
+    }
+
+    /**
+     * Gets the loaded user configuration.
+     * Can be accessed by controllers to restore settings.
+     *
+     * @return the current UserConfig instance
+     */
+    public static UserConfig getUserConfig() {
+        return userConfig;
+    }
+
+    /**
+     * Updates the user configuration.
+     * Should be called when settings are changed to maintain consistency.
+     *
+     * @param config the new UserConfig to set
+     */
+    public static void setUserConfig(UserConfig config) {
+        userConfig = config;
     }
 
     public static void main(String[] args) {
