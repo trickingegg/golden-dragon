@@ -3,7 +3,7 @@
   "spec": "002-strategy-backtesting-engine",
   "state": "building",
   "subtasks": {
-    "completed": 11,
+    "completed": 12,
     "total": 17,
     "in_progress": 1,
     "failed": 0
@@ -18,8 +18,8 @@
     "max": 1
   },
   "session": {
-    "number": 11,
-    "started_at": "2026-01-22T16:47:38.209959"
+    "number": 1,
+    "started_at": "2026-01-22T20:13:34.685237"
   },
-  "last_update": "2026-01-22T17:21:05.576161"
+  "last_update": "2026-01-22T20:13:34.784263"
 }

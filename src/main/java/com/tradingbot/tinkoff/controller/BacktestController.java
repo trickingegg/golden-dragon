@@ -25,6 +25,10 @@ import org.ta4j.core.num.DecimalNum;
 import ru.tinkoff.piapi.contract.v1.CandleInterval;
 import ru.tinkoff.piapi.contract.v1.HistoricCandle;
 
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -37,6 +41,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import javafx.stage.FileChooser;
 
 /**
  * Контроллер для интерфейса бэктестирования стратегий
@@ -493,8 +498,200 @@ public class BacktestController {
     @FXML
     private void handleExport() {
         logger.info("💾 Экспорт результатов бэктеста...");
-        appendLog("💾 Экспорт в CSV будет реализован в следующей фазе");
-        // TODO: Реализация экспорта в CSV в subtask-4-2
+
+        if (currentResult == null || currentResult.getTrades() == null || currentResult.getTrades().isEmpty()) {
+            showError("Ошибка экспорта", "Нет данных для экспорта. Запустите бэктест сначала.");
+            return;
+        }
+
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Сохранить результаты бэктеста");
+        fileChooser.setInitialFileName(generateDefaultFileName());
+        fileChooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("CSV Files", "*.csv")
+        );
+
+        File file = fileChooser.showSaveDialog(exportButton.getScene().getWindow());
+        if (file == null) {
+            logger.info("Экспорт отменен пользователем");
+            return;
+        }
+
+        try {
+            exportToCSV(file);
+            appendLog("✅ Результаты экспортированы в: " + file.getAbsolutePath());
+            showInfo("Экспорт завершен", "Результаты успешно экспортированы в:\n" + file.getAbsolutePath());
+            logger.info("✅ Экспорт успешно завершен: {}", file.getAbsolutePath());
+        } catch (IOException e) {
+            logger.error("❌ Ошибка при экспорте в CSV", e);
+            showError("Ошибка экспорта", "Не удалось экспортировать данные: " + e.getMessage());
+            appendLog("❌ Ошибка экспорта: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Генерирует имя файла по умолчанию для экспорта
+     */
+    private String generateDefaultFileName() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
+        String timestamp = ZonedDateTime.now().format(formatter);
+        String instrumentName = currentResult.getInstrument() != null ?
+                currentResult.getInstrument().name().replace(" ", "_") : "unknown";
+        String strategyName = currentResult.getStrategyName() != null ?
+                currentResult.getStrategyName().replace(" ", "_") : "strategy";
+        return String.format("backtest_%s_%s_%s.csv", strategyName, instrumentName, timestamp);
+    }
+
+    /**
+     * Экспортирует результаты бэктеста в CSV файл
+     */
+    private void exportToCSV(File file) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
+            // Записываем заголовок с основной информацией
+            writeHeader(writer);
+
+            // Записываем метрики
+            writeMetrics(writer);
+
+            // Пустая строка-разделитель
+            writer.write("\n");
+
+            // Записываем таблицу сделок
+            writeTrades(writer);
+
+            writer.flush();
+        }
+    }
+
+    /**
+     * Записывает заголовок CSV с общей информацией о бэктесте
+     */
+    private void writeHeader(BufferedWriter writer) throws IOException {
+        writer.write("# РЕЗУЛЬТАТЫ БЭКТЕСТИРОВАНИЯ\n");
+        writer.write("# Инструмент," + escapeCSV(currentResult.getInstrument().name()) + "\n");
+        writer.write("# Стратегия," + escapeCSV(currentResult.getStrategyName()) + "\n");
+        writer.write("# Период," + formatDateTime(currentResult.getStartDate()) + " - " +
+                formatDateTime(currentResult.getEndDate()) + "\n");
+        writer.write("# Дата выполнения," + formatDateTime(currentResult.getExecutedAt()) + "\n");
+        writer.write("# Начальный капитал," + currentResult.getInitialCapital() + "\n");
+        writer.write("\n");
+    }
+
+    /**
+     * Записывает секцию с метриками производительности
+     */
+    private void writeMetrics(BufferedWriter writer) throws IOException {
+        BacktestMetrics metrics = currentResult.getMetrics();
+        if (metrics == null) {
+            return;
+        }
+
+        writer.write("# МЕТРИКИ ПРОИЗВОДИТЕЛЬНОСТИ\n");
+        writer.write("Метрика,Значение\n");
+        writer.write("Начальный капитал," + metrics.getInitialCapital() + "\n");
+        writer.write("Конечный капитал," + metrics.getFinalCapital() + "\n");
+        writer.write("Общая доходность," + metrics.getTotalReturn() + "\n");
+        writer.write("Общая доходность (%)," + formatDecimal(metrics.getTotalReturnPercent()) + "\n");
+        writer.write("Всего сделок," + metrics.getTotalTrades() + "\n");
+        writer.write("Прибыльных сделок," + metrics.getWinningTrades() + "\n");
+        writer.write("Убыточных сделок," + metrics.getLosingTrades() + "\n");
+        writer.write("Процент прибыльных (%)," + formatDouble(metrics.getWinRate()) + "\n");
+        writer.write("Средний профит," + metrics.getAverageWin() + "\n");
+        writer.write("Средний убыток," + metrics.getAverageLoss() + "\n");
+        writer.write("Наибольший профит," + metrics.getLargestWin() + "\n");
+        writer.write("Наибольший убыток," + metrics.getLargestLoss() + "\n");
+        writer.write("Profit Factor," + formatDecimal(metrics.getProfitFactor()) + "\n");
+        writer.write("Макс. просадка," + metrics.getMaxDrawdown() + "\n");
+        writer.write("Макс. просадка (%)," + formatDecimal(metrics.getMaxDrawdownPercent()) + "\n");
+        writer.write("Sharpe Ratio," + formatDouble(metrics.getSharpeRatio()) + "\n");
+    }
+
+    /**
+     * Записывает таблицу со всеми сделками
+     */
+    private void writeTrades(BufferedWriter writer) throws IOException {
+        writer.write("# ДЕТАЛИ СДЕЛОК\n");
+        writer.write("ID,Тип,Инструмент,Время входа,Цена входа,Время выхода,Цена выхода,Количество,P&L,Комиссия,Статус\n");
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
+        for (BacktestTrade trade : currentResult.getTrades()) {
+            writer.write(trade.getTradeId() + ",");
+            writer.write(trade.getTradeType() + ",");
+            writer.write(escapeCSV(trade.getInstrument().name()) + ",");
+            writer.write(trade.getEntryTime() != null ? trade.getEntryTime().format(formatter) : "-");
+            writer.write(",");
+            writer.write(trade.getEntryPrice() != null ? trade.getEntryPrice().toString() : "-");
+            writer.write(",");
+            writer.write(trade.getExitTime() != null ? trade.getExitTime().format(formatter) : "-");
+            writer.write(",");
+            writer.write(trade.getExitPrice() != null ? trade.getExitPrice().toString() : "-");
+            writer.write(",");
+            writer.write(String.valueOf(trade.getQuantity()));
+            writer.write(",");
+            writer.write(trade.getProfitLoss() != null ? trade.getProfitLoss().toString() : "0");
+            writer.write(",");
+            writer.write(trade.getCommission() != null ? trade.getCommission().toString() : "0");
+            writer.write(",");
+            writer.write(trade.getStatus().toString());
+            writer.write("\n");
+        }
+    }
+
+    /**
+     * Экранирует значение для CSV (обрабатывает запятые и кавычки)
+     */
+    private String escapeCSV(String value) {
+        if (value == null) {
+            return "";
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
+    }
+
+    /**
+     * Форматирует дату и время для вывода
+     */
+    private String formatDateTime(ZonedDateTime dateTime) {
+        if (dateTime == null) {
+            return "-";
+        }
+        return dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss"));
+    }
+
+    /**
+     * Форматирует BigDecimal для вывода
+     */
+    private String formatDecimal(BigDecimal value) {
+        if (value == null) {
+            return "0";
+        }
+        return String.format("%.2f", value);
+    }
+
+    /**
+     * Форматирует Double для вывода
+     */
+    private String formatDouble(Double value) {
+        if (value == null) {
+            return "0";
+        }
+        return String.format("%.2f", value);
+    }
+
+    /**
+     * Отображение информационного сообщения
+     */
+    private void showInfo(String title, String message) {
+        Platform.runLater(() -> {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle(title);
+            alert.setHeaderText(null);
+            alert.setContentText(message);
+            alert.showAndWait();
+        });
     }
 
     /**
