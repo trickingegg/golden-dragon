@@ -40,6 +40,8 @@
         <Button fx:id="connectButton" text="Подключить" onAction="#handleConnect"/>
         <Button fx:id="startButton" text="Запустить стратегии" onAction="#handleStart"/>
         <Button fx:id="stopButton" text="Остановить стратегии" onAction="#handleStop"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="resetButton" text="Сбросить настройки" onAction="#handleResetToDefaults" style="-fx-text-fill: #c62828;"/>
     </HBox>
 
     <SplitPane dividerPositions="0.5" VBox.vgrow="ALWAYS"> <!-- Основной SplitPane -->

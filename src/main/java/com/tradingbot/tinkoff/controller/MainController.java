@@ -59,6 +59,7 @@ public class MainController {
     @FXML private Button stopButton;
     @FXML private Button connectButton;
     @FXML private Button depositButton;
+    @FXML private Button resetButton;
     @FXML private TextArea logTextArea;
     @FXML private TableView<TradingSignal> signalsTable;
     @FXML private TableColumn<TradingSignal, String> signalInstrumentColumn; // <<-- ДОБАВЛЕНО
@@ -676,6 +677,63 @@ public class MainController {
             });
         } catch (NumberFormatException e) {
             log("❌ Неверный формат суммы.");
+        }
+    }
+
+    @FXML
+    private void handleResetToDefaults() {
+        logger.info("🔄 Reset to defaults requested by user");
+
+        // Show confirmation dialog
+        Alert confirmDialog = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmDialog.setTitle("Сброс настроек");
+        confirmDialog.setHeaderText("Вы уверены, что хотите сбросить все настройки?");
+        confirmDialog.setContentText("Все сохраненные настройки (токен API, избранные инструменты, выбранные стратегии) будут удалены и заменены значениями по умолчанию.");
+
+        confirmDialog.showAndWait().ifPresent(response -> {
+            if (response == ButtonType.OK) {
+                performReset();
+            } else {
+                log("ℹ️ Сброс настроек отменен пользователем.");
+                logger.info("Reset to defaults cancelled by user");
+            }
+        });
+    }
+
+    private void performReset() {
+        try {
+            logger.info("🔄 Performing reset to defaults");
+
+            // Reset configuration using ConfigManager
+            UserConfig defaultConfig = ConfigManager.getInstance().resetToDefaults();
+
+            // Update application's config reference
+            TinkoffTradingBotApplication.setUserConfig(defaultConfig);
+
+            // Reset UI components to default values
+            Platform.runLater(() -> {
+                // Clear token field
+                tokenField.setText("");
+
+                // Clear favorite instruments
+                favoriteInstruments.clear();
+
+                // Clear strategy selections
+                strategyListView.getSelectionModel().clearSelection();
+
+                // Reset interval to default
+                intervalChoiceBox.setValue(CandleInterval.CANDLE_INTERVAL_1_MIN);
+
+                // Clear any saved FIGIs
+                savedInstrumentFigis = null;
+
+                log("✅ Все настройки успешно сброшены до значений по умолчанию.");
+                logger.info("✅ Reset to defaults completed successfully");
+            });
+
+        } catch (Exception e) {
+            logger.error("Failed to reset to defaults", e);
+            Platform.runLater(() -> log("❌ Ошибка при сбросе настроек. См. логи для деталей."));
         }
     }
 
