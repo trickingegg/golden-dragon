@@ -2,6 +2,7 @@ package com.tradingbot.tinkoff.backtest;
 
 import com.tradingbot.tinkoff.model.TradableInstrument;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -132,7 +133,7 @@ public class BacktestResult {
                     .map(BacktestTrade::getProfitLoss)
                     .filter(pl -> pl.compareTo(BigDecimal.ZERO) > 0)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            averageWin = totalWins.divide(BigDecimal.valueOf(winningTrades), BigDecimal.ROUND_HALF_UP);
+            averageWin = totalWins.divide(BigDecimal.valueOf(winningTrades), RoundingMode.HALF_UP);
         }
 
         if (losingTrades > 0) {
@@ -141,7 +142,7 @@ public class BacktestResult {
                     .map(BacktestTrade::getProfitLoss)
                     .filter(pl -> pl.compareTo(BigDecimal.ZERO) < 0)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            averageLoss = totalLosses.divide(BigDecimal.valueOf(losingTrades), BigDecimal.ROUND_HALF_UP);
+            averageLoss = totalLosses.divide(BigDecimal.valueOf(losingTrades), RoundingMode.HALF_UP);
         }
     }
 
@@ -170,7 +171,7 @@ public class BacktestResult {
             return BigDecimal.ZERO;
         }
         return totalProfitLoss
-                .divide(initialCapital, 4, BigDecimal.ROUND_HALF_UP)
+                .divide(initialCapital, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100));
     }
 }
