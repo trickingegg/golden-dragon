@@ -1,5 +1,0 @@
-# Created at 2026-01-22T20:28:12.722
-Boot Manifest-JAR contains absolute paths in classpath 'F:\INTELLIJ projects\golden-dragon\.auto-claude\worktrees\tasks\002-strategy-backtesting-engine\target\test-classes'
-Hint: <argLine>-Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
-'other' has different root
-
