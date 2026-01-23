@@ -222,6 +222,11 @@ public class BacktestMetrics {
             return 0.0;
         }
 
+        // Sample variance requires at least 2 data points
+        if (closedTrades.size() == 1) {
+            return 0.0;
+        }
+
         // Рассчитываем доходность каждой сделки в процентах от начального капитала
         double[] returns = closedTrades.stream()
                 .mapToDouble(trade -> {
@@ -238,12 +243,12 @@ public class BacktestMetrics {
         }
         meanReturn /= returns.length;
 
-        // Стандартное отклонение доходности
+        // Стандартное отклонение доходности (используем выборочную дисперсию N-1)
         double variance = 0.0;
         for (double ret : returns) {
             variance += Math.pow(ret - meanReturn, 2);
         }
-        variance /= returns.length;
+        variance /= returns.length - 1;
         double stdDev = Math.sqrt(variance);
 
         // Sharpe Ratio (безрисковая ставка = 0)
