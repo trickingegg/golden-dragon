@@ -74,7 +74,6 @@
 
     <!-- Прогресс -->
     <HBox spacing="10" alignment="CENTER_LEFT">
-        <ProgressBar fx:id="progressBar" prefWidth="200" progress="0"/>
         <Label fx:id="statusLabel" text="Готов к запуску"/>
     </HBox>
 
