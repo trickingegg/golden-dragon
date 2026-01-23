@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.LineChart?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.Font?>
+
+<VBox spacing="10" xmlns="http://javafx.com/javafx/21.0.2" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.tradingbot.tinkoff.controller.BacktestController"
+      minHeight="700.0" prefHeight="750.0" minWidth="1000.0" prefWidth="1200.0">
+    <padding>
+        <Insets bottom="10.0" left="10.0" right="10.0" top="10.0"/>
+    </padding>
+
+    <!-- Заголовок -->
+    <Label text="Бэктестинг стратегий" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+
+    <!-- Параметры бэктестинга -->
+    <VBox spacing="10" style="-fx-border-color: #cccccc; -fx-padding: 10; -fx-border-radius: 5;">
+        <Label text="Параметры бэктестинга:" style="-fx-font-weight: bold;"/>
+
+        <HBox spacing="15" alignment="CENTER_LEFT">
+            <VBox spacing="5">
+                <Label text="Дата начала:"/>
+                <DatePicker fx:id="startDatePicker" prefWidth="150"/>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="Дата окончания:"/>
+                <DatePicker fx:id="endDatePicker" prefWidth="150"/>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="Начальный капитал (RUB):"/>
+                <TextField fx:id="initialCapitalField" promptText="100000" prefWidth="150"/>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="Комиссия:"/>
+                <TextField fx:id="commissionRateField" promptText="0.0005" prefWidth="100"/>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="Размер позиции:"/>
+                <TextField fx:id="positionSizeField" promptText="1" prefWidth="80"/>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="Интервал:"/>
+                <ComboBox fx:id="intervalComboBox" prefWidth="150"/>
+            </VBox>
+        </HBox>
+
+        <HBox spacing="15" alignment="CENTER_LEFT">
+            <VBox spacing="5" HBox.hgrow="ALWAYS">
+                <Label text="Инструмент:"/>
+                <ComboBox fx:id="instrumentComboBox" promptText="Выберите инструмент" prefWidth="200" HBox.hgrow="ALWAYS"/>
+            </VBox>
+
+            <VBox spacing="5" HBox.hgrow="ALWAYS">
+                <Label text="Стратегия:"/>
+                <ComboBox fx:id="strategyComboBox" promptText="Выберите стратегию" prefWidth="200" HBox.hgrow="ALWAYS"/>
+            </VBox>
+
+            <VBox spacing="5" alignment="BOTTOM_LEFT">
+                <Button fx:id="runBacktestButton" text="Запустить бэктест" onAction="#handleRunBacktest"
+                        style="-fx-font-weight: bold;" prefWidth="150"/>
+            </VBox>
+        </HBox>
+    </VBox>
+
+    <!-- Прогресс -->
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <ProgressBar fx:id="progressBar" prefWidth="200" progress="0"/>
+        <Label fx:id="statusLabel" text="Готов к запуску"/>
+    </HBox>
+
+    <!-- Действия -->
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Button fx:id="compareParametersButton" text="Сравнить параметры" onAction="#handleCompareParameters"
+                prefWidth="180"/>
+        <Button fx:id="exportButton" text="Экспорт CSV" onAction="#handleExport" prefWidth="120"/>
+        <Button fx:id="clearButton" text="Очистить" onAction="#handleClear" prefWidth="100"/>
+        <ProgressIndicator fx:id="backtestProgressIndicator" visible="false" prefWidth="30" prefHeight="30"/>
+    </HBox>
+
+    <!-- Лог -->
+    <VBox spacing="5">
+        <Label text="Журнал выполнения:" style="-fx-font-weight: bold;"/>
+        <TextArea fx:id="backtestLogArea" editable="false" prefHeight="100" wrapText="true"
+                  promptText="Здесь будут отображаться сообщения о ходе выполнения бэктеста"/>
+    </VBox>
+
+    <!-- Результаты -->
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <tabs>
+            <Tab text="Сводка">
+                <content>
+                    <VBox spacing="10">
+                        <padding>
+                            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0"/>
+                        </padding>
+
+                        <!-- Основные метрики -->
+                        <GridPane hgap="20" vgap="10" style="-fx-border-color: #cccccc; -fx-padding: 15; -fx-border-radius: 5; -fx-background-color: #f9f9f9;">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="25"/>
+                                <ColumnConstraints percentWidth="25"/>
+                                <ColumnConstraints percentWidth="25"/>
+                                <ColumnConstraints percentWidth="25"/>
+                            </columnConstraints>
+
+                            <!-- Строка 1 -->
+                            <VBox spacing="3" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <Label text="Общая доходность:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="totalReturnLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <Label text="Доходность (%):" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="totalReturnPercentLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                <Label text="Всего сделок:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="totalTradesLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="3" GridPane.rowIndex="0">
+                                <Label text="Win Rate (%):" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="winRateLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+
+                            <!-- Строка 2 -->
+                            <VBox spacing="3" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                <Label text="Profit Factor:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="profitFactorLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                <Label text="Max Drawdown (%):" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="maxDrawdownLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #cc0000;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                <Label text="Sharpe Ratio:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="sharpeRatioLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="3" GridPane.rowIndex="1">
+                                <Label text="Средняя прибыль:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="avgWinLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #2a7f2a;"/>
+                            </VBox>
+
+                            <!-- Строка 3 -->
+                            <VBox spacing="3" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                                <Label text="Средний убыток:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="avgLossLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #cc0000;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                <Label text="Наибольший профит:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="largestWinLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #2a7f2a;"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                                <Label text="Наибольший убыток:" style="-fx-font-size: 11px;"/>
+                                <Label fx:id="largestLossLabel" text="-" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #cc0000;"/>
+                            </VBox>
+                        </GridPane>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <Tab text="Сделки">
+                <content>
+                    <VBox spacing="5">
+                        <padding>
+                            <Insets bottom="5.0" left="5.0" right="5.0" top="5.0"/>
+                        </padding>
+                        <Label text="История сделок:"/>
+                        <TableView fx:id="tradesTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="tradeIdColumn" text="ID" prefWidth="50"/>
+                                <TableColumn fx:id="tradeTypeColumn" text="Тип" prefWidth="80"/>
+                                <TableColumn fx:id="tradeEntryTimeColumn" text="Время входа" prefWidth="150"/>
+                                <TableColumn fx:id="tradeEntryPriceColumn" text="Цена входа" prefWidth="100"/>
+                                <TableColumn fx:id="tradeExitTimeColumn" text="Время выхода" prefWidth="150"/>
+                                <TableColumn fx:id="tradeExitPriceColumn" text="Цена выхода" prefWidth="100"/>
+                                <TableColumn fx:id="tradeProfitLossColumn" text="P/L" prefWidth="100"/>
+                                <TableColumn fx:id="tradeStatusColumn" text="Статус" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <Tab text="График капитала">
+                <content>
+                    <VBox spacing="5">
+                        <padding>
+                            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0"/>
+                        </padding>
+                        <Label text="График изменения капитала" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+                        <LineChart fx:id="equityChart" VBox.vgrow="ALWAYS" legendVisible="true" animated="false">
+                            <xAxis>
+                                <CategoryAxis label="Сделка" />
+                            </xAxis>
+                            <yAxis>
+                                <NumberAxis label="Капитал (₽)" side="LEFT" autoRanging="true"/>
+                            </yAxis>
+                        </LineChart>
+                    </VBox>
+                </content>
+            </Tab>
+        </tabs>
+    </TabPane>
+
+</VBox>
