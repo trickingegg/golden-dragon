@@ -103,6 +103,8 @@ public class MainController {
 
     @FXML private ListView<String> strategyListView; // ИЗМЕНЕНО: CheckListView -> ListView
 
+    @FXML private BacktestController backtestViewController; // <<-- ДОБАВЛЕНО: контроллер бэктеста
+
     private final ObservableList<TrackedPosition> openPositions = FXCollections.observableArrayList();
     private final ObservableList<TradableInstrument> favoriteInstruments = FXCollections.observableArrayList(); // <<-- ДОБАВЛЕНО
 
@@ -332,6 +334,10 @@ public class MainController {
                         startOrderUpdates(); // <<-- ДОБАВЛЕНО
                         startPositionUpdates();
 
+                        // <<-- ДОБАВЛЕНО: передаем API коннектор в BacktestController
+                        if (backtestViewController != null) {
+                            backtestViewController.setApiConnector(apiConnector);
+                        }
                     });
                     loadInstruments();
                     fetchPortfolio();
@@ -369,6 +375,11 @@ public class MainController {
         restoreFavoriteInstruments(instruments);
 
         log("✅ Список инструментов обновлен. Выберите один или несколько и нажмите 'Запуск'.");
+
+        // <<-- ДОБАВЛЕНО: передаем список инструментов в BacktestController
+        if (backtestViewController != null) {
+            backtestViewController.setInstruments(instruments);
+        }
     }
 
     @FXML
