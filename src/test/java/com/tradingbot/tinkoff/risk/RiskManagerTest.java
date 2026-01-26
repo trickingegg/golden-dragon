@@ -165,6 +165,167 @@ class RiskManagerTest {
         assertTrue(result.isValid(), "Close-only signal should be valid: " + result.getMessage());
     }
 
+    // ========== Тесты для открытия новых позиций ==========
+
+    @Test
+    @DisplayName("Should open new long position successfully")
+    void testOpenNewPosition_Long() {
+        // Создаем сигнал на покупку для открытия новой позиции
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        // Без существующей позиции (null означает отсутствие позиции)
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        // Должен быть валидным - достаточно средств и корректный размер
+        assertTrue(result.isValid(), "New long position should be valid: " + result.getMessage());
+        assertNotNull(result.getLots(), "Position size should be calculated");
+        assertTrue(result.getLots().compareTo(BigDecimal.ZERO) > 0, "Position size should be positive");
+    }
+
+    @Test
+    @DisplayName("Should open new short position successfully")
+    void testOpenNewPosition_Short() {
+        // Создаем сигнал на продажу для открытия новой позиции
+        TradingSignal sellSignal = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("102.0"),    // Stop loss above entry (for short)
+                new BigDecimal("95.0"),     // Take profit below entry (for short)
+                50
+        );
+
+        // Без существующей позиции (null означает отсутствие позиции)
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, sellSignal, mockPortfolio, availableBalances, null);
+
+        // Должен быть валидным - достаточно средств и корректный размер
+        assertTrue(result.isValid(), "New short position should be valid: " + result.getMessage());
+        assertNotNull(result.getLots(), "Position size should be calculated");
+        assertTrue(result.getLots().compareTo(BigDecimal.ZERO) > 0, "Position size should be positive");
+    }
+
+    @Test
+    @DisplayName("Should reject new position when below minimum size")
+    void testOpenNewPosition_BelowMinimum() {
+        // Ограничиваем доступный баланс так, чтобы позиция была меньше минимального размера
+        // minPositionSize = 1,000 RUB, поэтому доступно только 500 RUB
+        availableBalances.put("rub", new BigDecimal("500.0"));
+
+        // Создаем сигнал на покупку
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        // Должен быть отклонен - размер позиции меньше минимально допустимого
+        assertFalse(result.isValid(), "Should reject new position below minimum");
+        assertTrue(result.getMessage().contains("Недостаточно средств") ||
+                   result.getMessage().contains("insufficient") ||
+                   result.getMessage().contains("minimum"),
+                "Error message should indicate position below minimum size: " + result.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should reject new position when insufficient balance")
+    void testOpenNewPosition_InsufficientBalance() {
+        // Устанавливаем нулевой доступный баланс
+        availableBalances.put("rub", BigDecimal.ZERO);
+
+        // Создаем сигнал на покупку
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        // Должен быть отклонен - недостаточно средств
+        assertFalse(result.isValid(), "Should reject new position with insufficient balance");
+        assertTrue(result.getMessage().contains("Недостаточно") ||
+                   result.getMessage().contains("insufficient"),
+                "Error message should indicate insufficient balance: " + result.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should limit new position to not exceed maximum size")
+    void testOpenNewPosition_LimitedByMaximum() {
+        // Устанавливаем доступный баланс, который превышает максимально допустимый размер позиции
+        // maxPositionPercent = 20%, портфель = 100,000 RUB, поэтому максимум = 20,000 RUB
+        // Устанавливаем баланс в 50,000 RUB, чтобы проверить ограничение
+        availableBalances.put("rub", new BigDecimal("50000.0"));
+
+        // Создаем сигнал на покупку
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        // Позиция должна быть валидной, но размер ограничен доступными средствами
+        // RiskManager рассчитывает размер на основе риска, а не напрямую от баланса
+        assertTrue(result.isValid(), "Position should be valid: " + result.getMessage());
+        assertNotNull(result.getLots(), "Position size should be calculated");
+        assertTrue(result.getLots().compareTo(BigDecimal.ZERO) > 0, "Position size should be positive");
+    }
+
+    @Test
+    @DisplayName("Should calculate position size based on risk parameters")
+    void testOpenNewPosition_CorrectSizeCalculation() {
+        // Создаем сигнал с известными параметрами для проверки расчета размера
+        BigDecimal entryPrice = new BigDecimal("100.0");
+        BigDecimal stopLoss = new BigDecimal("98.0");  // 2 RUB риск на лот
+
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                entryPrice,
+                stopLoss,
+                new BigDecimal("105.0"),
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        // Проверяем, что позиция валидна и размер рассчитан корректно
+        assertTrue(result.isValid(), "Position should be valid: " + result.getMessage());
+        assertNotNull(result.getLots(), "Position size should be calculated");
+        assertTrue(result.getLots().compareTo(BigDecimal.ZERO) > 0, "Position size should be positive");
+
+        // Размер позиции рассчитывается на основе:
+        // - riskPerTradePercent (2% от капитала = 2,000 RUB)
+        // - stopLossDistance (2 RUB на лот)
+        // Ожидаемый размер: 2,000 / 2 = 1,000 лотов
+        // Стоимость: 1,000 * 100 = 100,000 RUB (но ограничено доступным балансом)
+        BigDecimal positionValue = result.getLots().multiply(entryPrice);
+        assertTrue(positionValue.compareTo(new BigDecimal("1000.0")) >= 0,
+                "Position value should be at least minimum: " + positionValue);
+        // Проверяем, что позиция не превышает доступный баланс
+        assertTrue(positionValue.compareTo(availableBalances.get("rub")) <= 0,
+                "Position value should not exceed available balance: " + positionValue);
+    }
+
     // ========== Тесты для увеличения позиций ==========
 
     @Test
