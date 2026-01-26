@@ -111,6 +111,60 @@ class RiskManagerTest {
         assertTrue(result.isValid(), "Reversal signal should be valid: " + result.getMessage());
     }
 
+    @Test
+    @DisplayName("Should close long position without opening short (close-only)")
+    void testReversePosition_CloseOnlyLong() {
+        // Создаем существующую длинную позицию (5 лотов по 100 RUB = 500 RUB)
+        Position longPosition = createMockPosition(new BigDecimal("5"), new BigDecimal("100.0"));
+
+        // Устанавливаем доступный баланс так, чтобы после закрытия новая позиция была меньше минимального размера
+        // После закрытия: 400 + 500 = 900 RUB, что меньше minPositionSize (1,000 RUB)
+        // Система должна только закрыть позицию без открытия новой
+        availableBalances.put("rub", new BigDecimal("400.0"));
+
+        // Создаем сигнал на продажу для реверса
+        TradingSignal sellSignal = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("102.0"),    // Stop loss above entry (for short)
+                new BigDecimal("95.0"),     // Take profit below entry (for short)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, sellSignal, mockPortfolio, availableBalances, longPosition);
+
+        // Закрытие позиции должно быть валидным даже если не хватает средств на новую позицию
+        assertTrue(result.isValid(), "Close-only signal should be valid: " + result.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should close short position without opening long (close-only)")
+    void testReversePosition_CloseOnlyShort() {
+        // Создаем существующую короткую позицию (-5 лотов по 100 RUB = -500 RUB)
+        Position shortPosition = createMockPosition(new BigDecimal("-5"), new BigDecimal("100.0"));
+
+        // Устанавливаем доступный баланс так, чтобы после закрытия новая позиция была меньше минимального размера
+        // После закрытия: 400 + 500 = 900 RUB, что меньше minPositionSize (1,000 RUB)
+        // Система должна только закрыть позицию без открытия новой
+        availableBalances.put("rub", new BigDecimal("400.0"));
+
+        // Создаем сигнал на покупку для реверса
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, shortPosition);
+
+        // Закрытие позиции должно быть валидным даже если не хватает средств на новую позицию
+        assertTrue(result.isValid(), "Close-only signal should be valid: " + result.getMessage());
+    }
+
     // ========== Тесты для увеличения позиций ==========
 
     @Test
