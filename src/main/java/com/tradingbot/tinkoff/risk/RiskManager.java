@@ -229,6 +229,7 @@ public class RiskManager {
 
             // ========== ЛОГИКА НЕТТИНГА ПОЗИЦИЙ И ПРОВЕРКИ ДОСТУПНЫХ СРЕДСТВ ===========
             BigDecimal lotsToTrade = BigDecimal.ZERO;
+            BigDecimal newPositionLotsOnly = BigDecimal.ZERO; // Только новые лоты (без учета закрытия) для расчета требуемых средств
             BigDecimal availableCurrencyBalance = availableBalances.getOrDefault(instrument.currency(), BigDecimal.ZERO);
 
             if (currentPosition != null && currentPosition.getQuantity().compareTo(BigDecimal.ZERO) != 0) {
@@ -237,85 +238,160 @@ public class RiskManager {
 
                 if ((isLong && signal.getSignalType() == TradingSignal.SignalType.SELL) ||
                         (!isLong && signal.getSignalType() == TradingSignal.SignalType.BUY)) {
-                    // Реверсный сигнал: сначала закрываем текущую позицию
-                    BigDecimal currentLots = currentPosition.getQuantity();
-                    lotsToTrade = currentLots.negate(); // Закрываем позицию
+                    // Реверсный сигнал: закрываем текущую позицию, затем открываем новую в противоположном направлении
+                    BigDecimal currentLots = currentPosition.getQuantity().abs(); // Абсолютное значение текущих лотов
+                    BigDecimal closeOrderSize = currentPosition.getQuantity().negate(); // Размер ордера для закрытия
                     logger.info("🔄 Обнаружен реверсный сигнал. Закрываем текущую позицию {} лотов.", currentLots);
 
-                    // После закрытия, возможно, открываем новую в другом направлении
-                    // Рассчитываем лоты для новой позиции на оставшиеся средства
-                    // Здесь нужна более сложная логика, но для MVP просто добавляем к закрытию
-                    // TODO: Улучшить логику неттинга для открытия новой позиции после закрытия
-                    lotsToTrade = lotsToTrade.add(calculatedLots); // пока просто добавляем
+                    // Оцениваем высвобождаемые средства после закрытия позиции
+                    // Для акций: стоимость закрываемой позиции по текущей цене
+                    // Для фьючерсов: высвобождается маржа (упрощенная оценка)
+                    BigDecimal fundsReleasedFromClose = currentLots.multiply(entryPrice);
+                    logger.debug("💰 Оценка высвобождаемых средств после закрытия: {} {}",
+                            fundsReleasedFromClose.toPlainString(), instrument.currency());
+
+                    // Доступные средства после закрытия текущей позиции
+                    BigDecimal availableFundsAfterClose = availableCurrencyBalance.add(fundsReleasedFromClose);
+                    logger.debug("💰 Доступные средства после закрытия: {} {}",
+                            availableFundsAfterClose.toPlainString(), instrument.currency());
+
+                    // Edge case: проверка доступных средств после закрытия
+                    if (availableFundsAfterClose.compareTo(BigDecimal.ZERO) <= 0) {
+                        logger.warn("⚠️ Недостаточно средств даже после закрытия текущей позиции ({} {})",
+                                availableFundsAfterClose.toPlainString(), instrument.currency());
+                        // Только закрываем позицию без открытия новой
+                        lotsToTrade = closeOrderSize;
+                        logger.info("ℹ️ Реверс невозможен из-за недостатка средств. Только закрытие {} лотов.",
+                                currentLots.toPlainString());
+                    } else {
+                        // Рассчитываем размер новой позиции с учетом доступных средств после закрытия
+                        BigDecimal affordableLotsForNewPosition = availableFundsAfterClose.divide(entryPrice, 0, RoundingMode.DOWN);
+                        BigDecimal newPositionLots = affordableLotsForNewPosition.min(calculatedLots);
+
+                        // Проверяем, что новая позиция соответствует минимальному размеру
+                        BigDecimal newPositionValue = newPositionLots.multiply(entryPrice);
+                        if (newPositionValue.compareTo(minPositionSize) < 0) {
+                            logger.warn("⚠️ Недостаточно средств для открытия новой позиции после реверса (требуется мин. {} {}, доступно {} {})",
+                                    minPositionSize.toPlainString(), instrument.currency(),
+                                    newPositionValue.toPlainString(), instrument.currency());
+                            // Только закрываем позицию без открытия новой
+                            lotsToTrade = closeOrderSize;
+                            logger.info("ℹ️ Только закрытие {} лотов без открытия новой позиции.", currentLots.toPlainString());
+                        } else {
+                            // Полный реверс: закрытие текущей + открытие новой
+                            lotsToTrade = closeOrderSize.add(newPositionLots);
+                            newPositionLotsOnly = newPositionLots; // Только новая позиция для расчета требуемых средств
+                            logger.info("✅ Реверс: закрытие {} лотов + открытие {} лотов в противоположном направлении.",
+                                    currentLots.toPlainString(), newPositionLots.toPlainString());
+                        }
+                    }
                 } else {
-                    // Сигнал в том же направлении, что и текущая позиция, просто увеличиваем
-                    // TODO: Реализовать логику увеличения позиции с учетом доступных средств
-                    lotsToTrade = calculatedLots;
+                    // Сигнал в том же направлении, что и текущая позиция - увеличиваем позицию
+                    BigDecimal currentLots = currentPosition.getQuantity().abs();
+                    BigDecimal currentPositionValue = currentLots.multiply(entryPrice);
+                    BigDecimal currentPositionPercent = currentPositionValue
+                            .divide(totalCapital, 4, RoundingMode.HALF_UP)
+                            .multiply(new BigDecimal("100"));
+
+                    logger.debug("➕ Увеличение позиции: текущая {} лотов ({}% капитала)",
+                            currentLots.toPlainString(), currentPositionPercent.toPlainString());
+
+                    // Проверка максимального размера позиции
+                    if (currentPositionPercent.compareTo(maxPositionPercent) >= 0) {
+                        logger.warn("⚠️ Текущая позиция уже достигла максимального размера ({}% >= {}%)",
+                                currentPositionPercent.toPlainString(), maxPositionPercent.toPlainString());
+                        return new PositionSizeResult(false, BigDecimal.ZERO,
+                                String.format("Позиция уже достигла максимального размера (%.1f%% >= %.1f%%)",
+                                        currentPositionPercent, maxPositionPercent), null, null, null);
+                    }
+
+                    // Рассчитываем максимально допустимое увеличение
+                    BigDecimal maxAllowedPositionValue = totalCapital
+                            .multiply(maxPositionPercent)
+                            .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                    BigDecimal maxAdditionalValue = maxAllowedPositionValue.subtract(currentPositionValue);
+                    BigDecimal maxAdditionalLots = maxAdditionalValue.divide(entryPrice, 0, RoundingMode.DOWN);
+
+                    // Ограничиваем увеличение доступными средствами
+                    BigDecimal affordableLots = availableCurrencyBalance.divide(entryPrice, 0, RoundingMode.DOWN);
+                    BigDecimal additionalLots = calculatedLots.min(maxAdditionalLots).min(affordableLots);
+
+                    // Проверяем минимальный размер добавления
+                    BigDecimal additionalValue = additionalLots.multiply(entryPrice);
+                    if (additionalValue.compareTo(minPositionSize) < 0) {
+                        logger.warn("⚠️ Размер добавления к позиции ({} {}) меньше минимально допустимого ({} {})",
+                                additionalValue.toPlainString(), instrument.currency(),
+                                minPositionSize.toPlainString(), instrument.currency());
+                        return new PositionSizeResult(false, BigDecimal.ZERO,
+                                String.format("Размер добавления к позиции (%.2f %s) меньше минимально допустимого (%.2f %s)",
+                                        additionalValue, instrument.currency(), minPositionSize, instrument.currency()), null, null, null);
+                    }
+
+                    if (additionalLots.compareTo(BigDecimal.ZERO) <= 0) {
+                        logger.warn("⚠️ Невозможно увеличить позицию: недостаточно средств или достигнут лимит");
+                        return new PositionSizeResult(false, BigDecimal.ZERO,
+                                "Невозможно увеличить позицию: недостаточно средств или достигнут лимит размера", null, null, null);
+                    }
+
+                    lotsToTrade = additionalLots;
+                    newPositionLotsOnly = additionalLots; // Дополнительные лоты для расчета требуемых средств
+                    logger.info("➕ Увеличение позиции на {} лотов (итого будет {} лотов)",
+                            additionalLots.toPlainString(), currentLots.add(additionalLots).toPlainString());
                 }
             } else {
-                // Нет открытой позиции, просто открываем новую
-                lotsToTrade = calculatedLots;
-            }
+                // Нет открытой позиции - открываем новую
+                logger.debug("🆕 Открытие новой позиции");
 
-            if (lotsToTrade.compareTo(BigDecimal.ZERO) <= 0) {
-                return new PositionSizeResult(false, BigDecimal.ZERO, "Количество лотов для сделки <= 0", null, null, null);
-            }
-
-            // Проверка доступных средств/маржи (упрощенная)
-            BigDecimal requiredFunds = lotsToTrade.multiply(entryPrice);
-            if (availableCurrencyBalance.compareTo(requiredFunds) < 0) {
-                // Недостаточно средств, уменьшаем количество лотов
+                // Проверяем доступные средства для новой позиции
                 BigDecimal affordableLots = availableCurrencyBalance.divide(entryPrice, 0, RoundingMode.DOWN);
-                if (affordableLots.compareTo(BigDecimal.ZERO) == 0) {
+                lotsToTrade = calculatedLots.min(affordableLots);
+                newPositionLotsOnly = lotsToTrade; // Новая позиция для расчета требуемых средств
+
+                // Проверяем минимальный размер позиции
+                BigDecimal newPositionValue = lotsToTrade.multiply(entryPrice);
+                if (newPositionValue.compareTo(minPositionSize) < 0) {
+                    logger.warn("⚠️ Недостаточно средств для открытия позиции (требуется мин. {} {}, доступно {} {})",
+                            minPositionSize.toPlainString(), instrument.currency(),
+                            newPositionValue.toPlainString(), instrument.currency());
                     return new PositionSizeResult(false, BigDecimal.ZERO,
-                            String.format("Недостаточно средств (%s %s) для покупки даже 1 лота по %s %s",
-                                    availableCurrencyBalance, instrument.currency(), entryPrice, instrument.currency()), null, null, null);
+                            String.format("Недостаточно средств для открытия позиции (требуется мин. %.2f %s, доступно %.2f %s)",
+                                    minPositionSize, instrument.currency(), newPositionValue, instrument.currency()), null, null, null);
                 }
-                lotsToTrade = affordableLots;
-                logger.warn("⚠️ Недостаточно средств, уменьшаем заявку до {} лотов.", lotsToTrade);
+
+                logger.info("🆕 Открытие новой позиции: {} лотов на сумму {} {}",
+                        lotsToTrade.toPlainString(), newPositionValue.toPlainString(), instrument.currency());
             }
 
-            // Корректировка на минимальный размер позиции и лотность
-            if (lotsToTrade.multiply(entryPrice).compareTo(minPositionSize) < 0) { // <<-- ИСПРАВЛЕНО: используем minPositionSize
-                return new PositionSizeResult(false, BigDecimal.ZERO,
-                        String.format("Рассчитанный размер позиции (%.2f %s) меньше минимально допустимого (%.2f %s)",
-                                lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null);
+            // Финальная проверка: количество лотов должно быть ненулевым
+            // Для реверсных сделок lotsToTrade может быть отрицательным (только закрытие)
+            if (lotsToTrade.compareTo(BigDecimal.ZERO) == 0) {
+                return new PositionSizeResult(false, BigDecimal.ZERO, "Количество лотов для сделки равно 0", null, null, null);
             }
 
-            // TODO: Учесть instrument.lot() и instrument.minPriceIncrement()
+            // Примечание: детальная проверка средств и минимального размера уже выполнена
+            // в логике неттинга выше для каждого сценария (реверс, увеличение, новая позиция)
 
-            BigDecimal positionSizeInRubles = lotsToTrade.multiply(entryPrice);
+            // Расчет требуемых средств и процента от капитала
+            // Используем newPositionLotsOnly, чтобы для реверсов учитывать только новую позицию (без закрытия)
+            BigDecimal positionSizeInRubles = newPositionLotsOnly.multiply(entryPrice);
             BigDecimal positionPercentage = positionSizeInRubles
                     .divide(totalCapital, 4, RoundingMode.HALF_UP)
                     .multiply(new BigDecimal("100"));
 
-            if (positionPercentage.compareTo(maxPositionPercent) > 0) {
-                logger.warn("⚠️ Рассчитанный размер позиции (%.1f%%) превышает максимально допустимый (%.1f%%). Корректировка...",
-                        positionPercentage, maxPositionPercent);
-                // Пересчитываем positionSizeInRubles, чтобы оно соответствовало maxPositionPercent
-                positionSizeInRubles = totalCapital.multiply(maxPositionPercent).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-                // Пересчитываем lotsToTrade на основе скорректированного positionSizeInRubles
-                if (entryPrice.compareTo(BigDecimal.ZERO) > 0) {
-                    lotsToTrade = positionSizeInRubles.divide(entryPrice, 0, RoundingMode.DOWN);
-                } else {
-                    lotsToTrade = BigDecimal.ZERO; // Избегаем деления на ноль
-                }
-
-                // Дополнительная проверка на минимальный размер после корректировки
-                if (lotsToTrade.multiply(entryPrice).compareTo(minPositionSize) < 0) {
-                    return new PositionSizeResult(false, BigDecimal.ZERO,
-                            String.format("Скорректированный размер позиции (%.2f %s) все еще меньше минимально допустимого (%.2f %s)",
-                                    lotsToTrade.multiply(entryPrice), instrument.currency(), minPositionSize, instrument.currency()), null, null, null);
-                }
-
-                positionPercentage = maxPositionPercent; // Устанавливаем процент на максимальный
+            String description;
+            if (lotsToTrade.signum() < 0) {
+                // Для закрывающих ордеров (отрицательное количество лотов)
+                description = String.format("Закрытие позиции: %.2f %s, %s лотов",
+                        lotsToTrade.abs().multiply(entryPrice), instrument.currency(), lotsToTrade.abs().toPlainString());
+            } else {
+                // Для открывающих/увеличивающих ордеров
+                description = String.format("Позиция: %.2f %s (%.1f%% капитала), %s лотов",
+                        positionSizeInRubles, instrument.currency(), positionPercentage, lotsToTrade.toPlainString());
             }
 
-            String description = String.format("Позиция: %.2f %s (%.1f%% капитала), %s лотов",
-                    positionSizeInRubles, instrument.currency(), positionPercentage, lotsToTrade);
-
-            logger.debug("📊 Расчет позиции: {} лотов, {} {} ({}% капитала)",
-                    lotsToTrade, positionSizeInRubles, instrument.currency(), positionPercentage);
+            logger.debug("📊 Расчет ордера: {} лотов (новая позиция: {}), требуется {} {} ({}% капитала)",
+                    lotsToTrade.toPlainString(), newPositionLotsOnly.toPlainString(),
+                    positionSizeInRubles.toPlainString(), instrument.currency(), positionPercentage.toPlainString());
 
             return new PositionSizeResult(true, lotsToTrade, description,
                     positionSizeInRubles, maxRiskAmount, positionPercentage);

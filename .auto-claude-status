@@ -1,25 +1,25 @@
 {
   "active": true,
-  "spec": "005-continue-work-on-branch-auto-claude-002-strategy-b",
+  "spec": "006-fix-position-netting-logic",
   "state": "building",
   "subtasks": {
-    "completed": 3,
-    "total": 7,
+    "completed": 1,
+    "total": 12,
     "in_progress": 1,
     "failed": 0
   },
   "phase": {
-    "current": "PR Review Fixes",
+    "current": "Core Netting Logic Enhancement",
     "id": null,
-    "total": 3
+    "total": 4
   },
   "workers": {
     "active": 0,
     "max": 1
   },
   "session": {
-    "number": 4,
-    "started_at": "2026-01-23T14:10:14.277539"
+    "number": 2,
+    "started_at": "2026-01-26T11:35:58.308220"
   },
-  "last_update": "2026-01-23T14:25:27.936257"
+  "last_update": "2026-01-26T11:43:38.273164"
 }
