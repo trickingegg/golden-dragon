@@ -268,6 +268,9 @@ public class RiskManager {
                         BigDecimal affordableLotsForNewPosition = availableFundsAfterClose.divide(entryPrice, 0, RoundingMode.DOWN);
                         BigDecimal newPositionLots = affordableLotsForNewPosition.min(calculatedLots);
 
+                        // Проверяем, происходит ли частичное исполнение новой позиции после реверса
+                        boolean isPartialFillAfterReversal = affordableLotsForNewPosition.compareTo(calculatedLots) < 0;
+
                         // Проверяем, что новая позиция соответствует минимальному размеру
                         BigDecimal newPositionValue = newPositionLots.multiply(entryPrice);
                         if (newPositionValue.compareTo(minPositionSize) < 0) {
@@ -281,8 +284,20 @@ public class RiskManager {
                             // Полный реверс: закрытие текущей + открытие новой
                             lotsToTrade = closeOrderSize.add(newPositionLots);
                             newPositionLotsOnly = newPositionLots; // Только новая позиция для расчета требуемых средств
-                            logger.info("✅ Реверс: закрытие {} лотов + открытие {} лотов в противоположном направлении.",
-                                    currentLots.toPlainString(), newPositionLots.toPlainString());
+
+                            // Логирование с указанием частичного исполнения если применимо
+                            if (isPartialFillAfterReversal && calculatedLots.compareTo(BigDecimal.ZERO) > 0) {
+                                BigDecimal fillPercentage = newPositionLots
+                                        .multiply(new BigDecimal("100"))
+                                        .divide(calculatedLots, 1, RoundingMode.HALF_UP);
+                                logger.warn("⚠️ Частичное исполнение реверса: новая позиция {} из {} лотов ({}% от расчетного размера)",
+                                        newPositionLots.toPlainString(), calculatedLots.toPlainString(), fillPercentage.toPlainString());
+                                logger.info("✅ Реверс: закрытие {} лотов + открытие {} лотов в противоположном направлении (частичное исполнение).",
+                                        currentLots.toPlainString(), newPositionLots.toPlainString());
+                            } else {
+                                logger.info("✅ Реверс: закрытие {} лотов + открытие {} лотов в противоположном направлении.",
+                                        currentLots.toPlainString(), newPositionLots.toPlainString());
+                            }
                         }
                     }
                 } else {
@@ -316,6 +331,9 @@ public class RiskManager {
                     BigDecimal affordableLots = availableCurrencyBalance.divide(entryPrice, 0, RoundingMode.DOWN);
                     BigDecimal additionalLots = calculatedLots.min(maxAdditionalLots).min(affordableLots);
 
+                    // Проверяем, происходит ли частичное исполнение из-за нехватки средств
+                    boolean isPartialFillDueToFunds = affordableLots.compareTo(calculatedLots.min(maxAdditionalLots)) < 0;
+
                     // Проверяем минимальный размер добавления
                     BigDecimal additionalValue = additionalLots.multiply(entryPrice);
                     if (additionalValue.compareTo(minPositionSize) < 0) {
@@ -335,8 +353,20 @@ public class RiskManager {
 
                     lotsToTrade = additionalLots;
                     newPositionLotsOnly = additionalLots; // Дополнительные лоты для расчета требуемых средств
-                    logger.info("➕ Увеличение позиции на {} лотов (итого будет {} лотов)",
-                            additionalLots.toPlainString(), currentLots.add(additionalLots).toPlainString());
+
+                    // Логирование с указанием частичного исполнения если применимо
+                    if (isPartialFillDueToFunds && calculatedLots.compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal fillPercentage = additionalLots
+                                .multiply(new BigDecimal("100"))
+                                .divide(calculatedLots, 1, RoundingMode.HALF_UP);
+                        logger.warn("⚠️ Частичное исполнение увеличения позиции: {} из {} лотов ({}% от расчетного размера)",
+                                additionalLots.toPlainString(), calculatedLots.toPlainString(), fillPercentage.toPlainString());
+                        logger.info("➕ Увеличение позиции на {} лотов (итого будет {} лотов) - частичное исполнение из-за нехватки средств",
+                                additionalLots.toPlainString(), currentLots.add(additionalLots).toPlainString());
+                    } else {
+                        logger.info("➕ Увеличение позиции на {} лотов (итого будет {} лотов)",
+                                additionalLots.toPlainString(), currentLots.add(additionalLots).toPlainString());
+                    }
                 }
             } else {
                 // Нет открытой позиции - открываем новую
@@ -346,6 +376,9 @@ public class RiskManager {
                 BigDecimal affordableLots = availableCurrencyBalance.divide(entryPrice, 0, RoundingMode.DOWN);
                 lotsToTrade = calculatedLots.min(affordableLots);
                 newPositionLotsOnly = lotsToTrade; // Новая позиция для расчета требуемых средств
+
+                // Проверяем, происходит ли частичное исполнение из-за нехватки средств
+                boolean isPartialFill = affordableLots.compareTo(calculatedLots) < 0;
 
                 // Проверяем минимальный размер позиции
                 BigDecimal newPositionValue = lotsToTrade.multiply(entryPrice);
@@ -358,8 +391,19 @@ public class RiskManager {
                                     minPositionSize, instrument.currency(), newPositionValue, instrument.currency()), null, null, null);
                 }
 
-                logger.info("🆕 Открытие новой позиции: {} лотов на сумму {} {}",
-                        lotsToTrade.toPlainString(), newPositionValue.toPlainString(), instrument.currency());
+                // Логирование с указанием частичного исполнения если применимо
+                if (isPartialFill && calculatedLots.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal fillPercentage = lotsToTrade
+                            .multiply(new BigDecimal("100"))
+                            .divide(calculatedLots, 1, RoundingMode.HALF_UP);
+                    logger.warn("⚠️ Частичное исполнение: открытие {} из {} лотов ({}% от расчетного размера)",
+                            lotsToTrade.toPlainString(), calculatedLots.toPlainString(), fillPercentage.toPlainString());
+                    logger.info("🆕 Открытие новой позиции: {} лотов на сумму {} {} - частичное исполнение из-за нехватки средств",
+                            lotsToTrade.toPlainString(), newPositionValue.toPlainString(), instrument.currency());
+                } else {
+                    logger.info("🆕 Открытие новой позиции: {} лотов на сумму {} {}",
+                            lotsToTrade.toPlainString(), newPositionValue.toPlainString(), instrument.currency());
+                }
             }
 
             // Финальная проверка: количество лотов должно быть ненулевым
