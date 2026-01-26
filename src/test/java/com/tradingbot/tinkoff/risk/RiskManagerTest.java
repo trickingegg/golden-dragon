@@ -111,6 +111,64 @@ class RiskManagerTest {
         assertTrue(result.isValid(), "Reversal signal should be valid: " + result.getMessage());
     }
 
+    // ========== Тесты для увеличения позиций ==========
+
+    @Test
+    @DisplayName("Should reject position increase when already at maximum size")
+    void testIncreasePosition_AtMaximum() {
+        // Создаем длинную позицию на уровне максимального размера (20% от капитала)
+        // Портфель: 100,000 RUB, maxPositionPercent: 20%, поэтому максимальная позиция = 20,000 RUB
+        // При цене 100 RUB за лот: 20,000 / 100 = 200 лотов
+        Position largePosition = createMockPosition(new BigDecimal("200"), new BigDecimal("100.0"));
+
+        // Создаем сигнал на покупку в том же направлении (попытка увеличить позицию)
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, largePosition);
+
+        // Должен быть отклонен - позиция уже достигла максимального размера
+        assertFalse(result.isValid(), "Should reject position increase at maximum");
+        assertTrue(result.getMessage().contains("максимального размера") ||
+                   result.getMessage().contains("maximum"),
+                "Error message should indicate maximum position size reached: " + result.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should reject position increase when addition is below minimum")
+    void testIncreasePosition_BelowMinimum() {
+        // Создаем существующую длинную позицию (10 лотов по 100 RUB = 1,000 RUB)
+        Position smallPosition = createMockPosition(new BigDecimal("10"), new BigDecimal("100.0"));
+
+        // Ограничиваем доступный баланс так, чтобы дополнительная сумма была меньше минимального размера
+        // minPositionSize = 1,000 RUB, поэтому доступно только 500 RUB (5 лотов * 100 RUB)
+        availableBalances.put("rub", new BigDecimal("500.0"));
+
+        // Создаем сигнал на покупку в том же направлении
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),    // Entry price
+                new BigDecimal("98.0"),     // Stop loss below entry (for long)
+                new BigDecimal("105.0"),    // Take profit above entry (for long)
+                50
+        );
+
+        RiskManager.ValidationResult result = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, smallPosition);
+
+        // Должен быть отклонен - размер добавления меньше минимально допустимого
+        assertFalse(result.isValid(), "Should reject position increase below minimum");
+        assertTrue(result.getMessage().contains("минимально допустимого") ||
+                   result.getMessage().contains("minimum"),
+                "Error message should indicate addition below minimum size: " + result.getMessage());
+    }
+
     // ========== Вспомогательные методы ==========
 
     /**
