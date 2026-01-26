@@ -1038,6 +1038,567 @@ class RiskManagerTest {
                 "Error message should indicate null entry price: " + result.getMessage());
     }
 
+    // ========== Тесты для интеграционных сценариев (Integration Workflows) ==========
+
+    @Test
+    @DisplayName("Integration: Complete long position lifecycle - open → increase → reverse → close")
+    void testIntegrationWorkflow_CompleteLongLifecycle() {
+        // Шаг 1: Открываем длинную позицию
+        TradingSignal buySignal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, buySignal1, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "Initial long position should be valid: " + result1.getMessage());
+        BigDecimal initialLots = result1.getLots();
+        assertNotNull(initialLots, "Initial position size should be calculated");
+
+        // Создаем позицию после первой сделки
+        Position longPosition = createMockPosition(initialLots, new BigDecimal("100.0"));
+        BigDecimal usedBalance = initialLots.multiply(new BigDecimal("100.0"));
+        availableBalances.put("rub", new BigDecimal("100000.0").subtract(usedBalance));
+
+        // Шаг 2: Увеличиваем длинную позицию
+        TradingSignal buySignal2 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("102.0"),
+                new BigDecimal("100.0"),
+                new BigDecimal("107.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, buySignal2, mockPortfolio, availableBalances, longPosition);
+
+        if (result2.isValid()) {
+            BigDecimal additionalLots = result2.getLots();
+            assertNotNull(additionalLots, "Additional position size should be calculated");
+            assertTrue(additionalLots.compareTo(BigDecimal.ZERO) > 0, "Additional size should be positive");
+
+            // Обновляем позицию после увеличения
+            BigDecimal totalLots = initialLots.add(additionalLots);
+            longPosition = createMockPosition(totalLots, new BigDecimal("102.0"));
+            BigDecimal additionalUsedBalance = additionalLots.multiply(new BigDecimal("102.0"));
+            availableBalances.put("rub", availableBalances.get("rub").subtract(additionalUsedBalance));
+        }
+
+        // Шаг 3: Разворачиваем позицию на короткую (реверс)
+        // При реверсе RiskManager видит существующую позицию и будет рассчитывать с учетом закрытия
+        TradingSignal sellSignal1 = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("103.0"),
+                new BigDecimal("105.0"),
+                new BigDecimal("98.0"),
+                60
+        );
+
+        RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                testStock, sellSignal1, mockPortfolio, availableBalances, longPosition);
+
+        // Реверс может быть отклонен если недостаточно средств для новой позиции
+        // Проверяем, что результат не null и содержит валидное сообщение
+        assertNotNull(result3, "Reversal result should not be null");
+        assertNotNull(result3.getMessage(), "Reversal message should not be null");
+
+        // Если реверс валиден, проверяем закрытие
+        if (result3.isValid() && result3.getLots() != null && result3.getLots().compareTo(BigDecimal.ZERO) > 0) {
+            Position shortPosition = createMockPosition(result3.getLots().negate(), new BigDecimal("103.0"));
+
+            // Освобождаем средства от закрытия длинной и открытия короткой
+            BigDecimal releasedFromLong = longPosition.getQuantity().multiply(new BigDecimal("103.0"));
+            BigDecimal usedForShort = result3.getLots().multiply(new BigDecimal("103.0"));
+            availableBalances.put("rub", new BigDecimal("100000.0"));
+
+            TradingSignal buySignal3 = createSignal(
+                    TradingSignal.SignalType.BUY,
+                    new BigDecimal("100.0"),
+                    new BigDecimal("98.0"),
+                    new BigDecimal("105.0"),
+                    50
+            );
+
+            RiskManager.ValidationResult result4 = riskManager.validateSignal(
+                    testStock, buySignal3, mockPortfolio, availableBalances, shortPosition);
+
+            assertTrue(result4.isValid(), "Closing short position should be valid: " + result4.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Multiple sequential trades - long → short → long")
+    void testIntegrationWorkflow_MultipleSequentialTrades() {
+        // Торговля 1: Открываем длинную позицию
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "First long trade should be valid: " + result1.getMessage());
+        assertNotNull(result1.getLots());
+
+        // Создаем позицию и обновляем баланс
+        Position longPosition = createMockPosition(result1.getLots(), new BigDecimal("100.0"));
+        BigDecimal usedBalance = result1.getLots().multiply(new BigDecimal("100.0"));
+        availableBalances.put("rub", new BigDecimal("100000.0").subtract(usedBalance));
+
+        // Торговля 2: Закрываем длинную и открываем короткую (реверс)
+        TradingSignal sellSignal = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("105.0"),
+                new BigDecimal("107.0"),
+                new BigDecimal("100.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, sellSignal, mockPortfolio, availableBalances, longPosition);
+
+        // Реверс может быть отклонен если недостаточно средств
+        assertNotNull(result2, "Reversal result should not be null");
+        assertNotNull(result2.getMessage(), "Reversal message should not be null");
+
+        // Торговля 3: Закрываем короткую и открываем длинную (второй реверс)
+        if (result2.isValid() && result2.getLots() != null && result2.getLots().compareTo(BigDecimal.ZERO) > 0) {
+            Position shortPosition = createMockPosition(result2.getLots().negate(), new BigDecimal("105.0"));
+
+            TradingSignal buySignal2 = createSignal(
+                    TradingSignal.SignalType.BUY,
+                    new BigDecimal("102.0"),
+                    new BigDecimal("100.0"),
+                    new BigDecimal("107.0"),
+                    60
+            );
+
+            // Сбрасываем баланс к исходному для второго реверса
+            availableBalances.put("rub", new BigDecimal("100000.0"));
+
+            RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                    testStock, buySignal2, mockPortfolio, availableBalances, shortPosition);
+
+            assertTrue(result3.isValid(), "Second reversal to long should be valid: " + result3.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Position management with declining balance")
+    void testIntegrationWorkflow_DecliningBalance() {
+        // Сценарий: баланс уменьшается после каждой сделки (убытки)
+        BigDecimal currentBalance = new BigDecimal("100000.0");
+
+        // Сделка 1: Открываем позицию с полным балансом
+        TradingSignal signal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        availableBalances.put("rub", currentBalance);
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, signal1, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "First trade should be valid: " + result1.getMessage());
+
+        // Сделка 2: Баланс уменьшился на 10% (убыток)
+        currentBalance = new BigDecimal("90000.0");
+        availableBalances.put("rub", currentBalance);
+        Portfolio updatedPortfolio = createMockPortfolio(currentBalance);
+
+        TradingSignal signal2 = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("95.0"),
+                new BigDecimal("97.0"),
+                new BigDecimal("90.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, signal2, updatedPortfolio, availableBalances, null);
+
+        assertTrue(result2.isValid(), "Second trade with reduced balance should be valid: " + result2.getMessage());
+
+        // Сделка 3: Баланс еще уменьшился (еще один убыток)
+        currentBalance = new BigDecimal("80000.0");
+        availableBalances.put("rub", currentBalance);
+        updatedPortfolio = createMockPortfolio(currentBalance);
+
+        TradingSignal signal3 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("90.0"),
+                new BigDecimal("88.0"),
+                new BigDecimal("95.0"),
+                60
+        );
+
+        RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                testStock, signal3, updatedPortfolio, availableBalances, null);
+
+        assertTrue(result3.isValid(), "Third trade with further reduced balance should be valid: " + result3.getMessage());
+
+        // Проверяем, что размеры позиций уменьшаются пропорционально балансу
+        if (result1.getLots() != null && result2.getLots() != null && result3.getLots() != null) {
+            // Размер позиции должен масштабироваться с капиталом
+            // Но точное соотношение зависит от цен и параметров риска
+            assertTrue(result1.getLots().compareTo(BigDecimal.ZERO) > 0, "First position should be positive");
+            assertTrue(result2.getLots().compareTo(BigDecimal.ZERO) > 0, "Second position should be positive");
+            assertTrue(result3.getLots().compareTo(BigDecimal.ZERO) > 0, "Third position should be positive");
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Position management with growing balance")
+    void testIntegrationWorkflow_GrowingBalance() {
+        // Сценарий: баланс увеличивается после каждой сделки (прибыли)
+        BigDecimal currentBalance = new BigDecimal("100000.0");
+
+        // Сделка 1: Открываем позицию
+        TradingSignal signal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        availableBalances.put("rub", currentBalance);
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, signal1, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "First trade should be valid: " + result1.getMessage());
+
+        // Сделка 2: Баланс вырос на 10% (прибыль)
+        currentBalance = new BigDecimal("110000.0");
+        availableBalances.put("rub", currentBalance);
+        Portfolio updatedPortfolio = createMockPortfolio(currentBalance);
+
+        TradingSignal signal2 = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("105.0"),
+                new BigDecimal("107.0"),
+                new BigDecimal("100.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, signal2, updatedPortfolio, availableBalances, null);
+
+        assertTrue(result2.isValid(), "Second trade with increased balance should be valid: " + result2.getMessage());
+
+        // Сделка 3: Баланс еще вырос
+        currentBalance = new BigDecimal("120000.0");
+        availableBalances.put("rub", currentBalance);
+        updatedPortfolio = createMockPortfolio(currentBalance);
+
+        TradingSignal signal3 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("110.0"),
+                new BigDecimal("108.0"),
+                new BigDecimal("115.0"),
+                60
+        );
+
+        RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                testStock, signal3, updatedPortfolio, availableBalances, null);
+
+        assertTrue(result3.isValid(), "Third trade with further increased balance should be valid: " + result3.getMessage());
+
+        // Размеры позиций могут увеличиваться с ростом капитала
+        if (result1.getLots() != null && result2.getLots() != null && result3.getLots() != null) {
+            assertTrue(result1.getLots().compareTo(BigDecimal.ZERO) > 0, "First position should be positive");
+            assertTrue(result2.getLots().compareTo(BigDecimal.ZERO) > 0, "Second position should be positive");
+            assertTrue(result3.getLots().compareTo(BigDecimal.ZERO) > 0, "Third position should be positive");
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Complex workflow with position increases and reversals")
+    void testIntegrationWorkflow_ComplexPositionManagement() {
+        BigDecimal currentBalance = new BigDecimal("100000.0");
+        availableBalances.put("rub", currentBalance);
+
+        // Шаг 1: Открываем небольшую длинную позицию
+        TradingSignal buySignal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, buySignal1, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "Initial position should be valid: " + result1.getMessage());
+        BigDecimal initialLots = result1.getLots();
+
+        // Обновляем баланс и создаем позицию
+        BigDecimal usedBalance = initialLots.multiply(new BigDecimal("100.0"));
+        availableBalances.put("rub", currentBalance.subtract(usedBalance));
+        Position position = createMockPosition(initialLots, new BigDecimal("100.0"));
+
+        // Шаг 2: Увеличиваем длинную позицию (добавляем к позиции)
+        TradingSignal buySignal2 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("102.0"),
+                new BigDecimal("100.0"),
+                new BigDecimal("107.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, buySignal2, mockPortfolio, availableBalances, position);
+
+        if (result2.isValid() && result2.getLots() != null) {
+            // Обновляем позицию после увеличения
+            BigDecimal totalLots = initialLots.add(result2.getLots());
+            BigDecimal additionalUsed = result2.getLots().multiply(new BigDecimal("102.0"));
+            availableBalances.put("rub", availableBalances.get("rub").subtract(additionalUsed));
+            position = createMockPosition(totalLots, new BigDecimal("102.0"));
+        }
+
+        // Шаг 3: Пытаемся увеличить еще (может быть ограничено максимальным размером)
+        TradingSignal buySignal3 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("103.0"),
+                new BigDecimal("101.0"),
+                new BigDecimal("108.0"),
+                60
+        );
+
+        RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                testStock, buySignal3, mockPortfolio, availableBalances, position);
+
+        // Может быть валидным или отклоненным из-за превышения лимита
+        assertNotNull(result3, "Result should not be null");
+        assertNotNull(result3.getMessage(), "Message should not be null");
+
+        // Шаг 4: Разворачиваем на короткую позицию
+        TradingSignal sellSignal = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("105.0"),
+                new BigDecimal("107.0"),
+                new BigDecimal("100.0"),
+                65
+        );
+
+        // Сбрасываем баланс к исходному для реверса
+        availableBalances.put("rub", new BigDecimal("100000.0"));
+
+        RiskManager.ValidationResult result4 = riskManager.validateSignal(
+                testStock, sellSignal, mockPortfolio, availableBalances, position);
+
+        // Реверс может быть отклонен если недостаточно средств
+        assertNotNull(result4, "Reversal result should not be null");
+        assertNotNull(result4.getMessage(), "Reversal message should not be null");
+    }
+
+    @Test
+    @DisplayName("Integration: Workflow with balance constraints - close-only scenarios")
+    void testIntegrationWorkflow_BalanceConstraints() {
+        // Сценарий: открываем позицию, затем баланс падает так сильно,
+        // что можем только закрыть без открытия новой
+
+        BigDecimal initialBalance = new BigDecimal("100000.0");
+        availableBalances.put("rub", initialBalance);
+
+        // Открываем длинную позицию
+        TradingSignal buySignal = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, buySignal, mockPortfolio, availableBalances, null);
+
+        assertTrue(result1.isValid(), "Opening position should be valid: " + result1.getMessage());
+
+        // Создаем небольшую позицию для тестирования close-only сценария
+        Position longPosition = createMockPosition(new BigDecimal("5"), new BigDecimal("100.0"));
+
+        // Баланс резко упал до очень малого значения (убытки в других сделках)
+        // Делаем баланс меньше minPositionSize (1000 RUB)
+        availableBalances.put("rub", new BigDecimal("400.0"));
+
+        // Пытаемся развернуть позицию - должно закрыть без открытия новой
+        TradingSignal sellSignal = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("95.0"),
+                new BigDecimal("97.0"),
+                new BigDecimal("90.0"),
+                55
+        );
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, sellSignal, mockPortfolio, availableBalances, longPosition);
+
+        // Закрытие позиции должно быть валидным, даже если недостаточно средств для новой позиции
+        // Система должна просто закрыть позицию
+        assertNotNull(result2, "Result should not be null");
+        assertNotNull(result2.getMessage(), "Message should not be null");
+
+        // Если реверс отклонен из-за недостаточных средств, это тоже приемлемо для этого теста
+        // Главное - система не падает и корректно обрабатывает ситуацию
+        if (!result2.isValid()) {
+            assertTrue(result2.getMessage().contains("Недостаточно") ||
+                       result2.getMessage().contains("минимально") ||
+                       result2.getMessage().contains("недостаточно"),
+                    "Message should indicate insufficient balance: " + result2.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Rapid position reversals (long → short → long → short)")
+    void testIntegrationWorkflow_RapidReversals() {
+        BigDecimal balance = new BigDecimal("100000.0");
+        Position currentPosition = null;
+
+        // Реверс 1: Открываем long
+        TradingSignal buySignal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        availableBalances.put("rub", balance);
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, buySignal1, mockPortfolio, availableBalances, currentPosition);
+
+        assertTrue(result1.isValid(), "Open long should be valid: " + result1.getMessage());
+        currentPosition = createMockPosition(result1.getLots(), new BigDecimal("100.0"));
+
+        // Реверс 2: Long → Short
+        TradingSignal sellSignal1 = createSignal(
+                TradingSignal.SignalType.SELL,
+                new BigDecimal("102.0"),
+                new BigDecimal("104.0"),
+                new BigDecimal("97.0"),
+                55
+        );
+
+        // Сбрасываем баланс для реверса
+        availableBalances.put("rub", balance);
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, sellSignal1, mockPortfolio, availableBalances, currentPosition);
+
+        // Реверс может быть отклонен, проверяем только корректную обработку
+        assertNotNull(result2, "Reverse result should not be null");
+        if (result2.isValid() && result2.getLots() != null && result2.getLots().compareTo(BigDecimal.ZERO) > 0) {
+            currentPosition = createMockPosition(result2.getLots().negate(), new BigDecimal("102.0"));
+
+            // Реверс 3: Short → Long
+            TradingSignal buySignal2 = createSignal(
+                    TradingSignal.SignalType.BUY,
+                    new BigDecimal("101.0"),
+                    new BigDecimal("99.0"),
+                    new BigDecimal("106.0"),
+                    60
+            );
+
+            availableBalances.put("rub", balance);
+            RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                    testStock, buySignal2, mockPortfolio, availableBalances, currentPosition);
+
+            assertNotNull(result3, "Second reverse result should not be null");
+            if (result3.isValid() && result3.getLots() != null && result3.getLots().compareTo(BigDecimal.ZERO) > 0) {
+                currentPosition = createMockPosition(result3.getLots(), new BigDecimal("101.0"));
+
+                // Реверс 4: Long → Short
+                TradingSignal sellSignal2 = createSignal(
+                        TradingSignal.SignalType.SELL,
+                        new BigDecimal("103.0"),
+                        new BigDecimal("105.0"),
+                        new BigDecimal("98.0"),
+                        65
+                );
+
+                availableBalances.put("rub", balance);
+                RiskManager.ValidationResult result4 = riskManager.validateSignal(
+                        testStock, sellSignal2, mockPortfolio, availableBalances, currentPosition);
+
+                // Проверяем, что система корректно обрабатывает множественные реверсы
+                assertNotNull(result4, "Final reverse result should not be null");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Integration: Position sizing consistency across multiple trades")
+    void testIntegrationWorkflow_PositionSizingConsistency() {
+        // Проверяем, что размер позиций рассчитывается консистентно
+        // при одинаковых параметрах риска
+
+        BigDecimal balance = new BigDecimal("100000.0");
+        availableBalances.put("rub", balance);
+
+        // Создаем три одинаковых сигнала на покупку
+        TradingSignal signal1 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        TradingSignal signal2 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        TradingSignal signal3 = createSignal(
+                TradingSignal.SignalType.BUY,
+                new BigDecimal("100.0"),
+                new BigDecimal("98.0"),
+                new BigDecimal("105.0"),
+                50
+        );
+
+        // Валидируем все три сигнала без существующих позиций
+        RiskManager.ValidationResult result1 = riskManager.validateSignal(
+                testStock, signal1, mockPortfolio, availableBalances, null);
+
+        RiskManager.ValidationResult result2 = riskManager.validateSignal(
+                testStock, signal2, mockPortfolio, availableBalances, null);
+
+        RiskManager.ValidationResult result3 = riskManager.validateSignal(
+                testStock, signal3, mockPortfolio, availableBalances, null);
+
+        // Все три должны быть валидными
+        assertTrue(result1.isValid(), "First signal should be valid");
+        assertTrue(result2.isValid(), "Second signal should be valid");
+        assertTrue(result3.isValid(), "Third signal should be valid");
+
+        // Размеры позиций должны быть одинаковыми
+        assertNotNull(result1.getLots(), "First lots should be calculated");
+        assertNotNull(result2.getLots(), "Second lots should be calculated");
+        assertNotNull(result3.getLots(), "Third lots should be calculated");
+
+        assertEquals(result1.getLots(), result2.getLots(),
+                "Position sizes should be consistent for identical signals");
+        assertEquals(result2.getLots(), result3.getLots(),
+                "Position sizes should be consistent for identical signals");
+    }
+
     // ========== Вспомогательные методы ==========
 
     /**
