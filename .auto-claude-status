@@ -1,15 +1,15 @@
 {
   "active": true,
-  "spec": "005-continue-work-on-branch-auto-claude-002-strategy-b",
+  "spec": "006-fix-position-netting-logic",
   "state": "building",
   "subtasks": {
-    "completed": 3,
-    "total": 7,
+    "completed": 10,
+    "total": 12,
     "in_progress": 1,
     "failed": 0
   },
   "phase": {
-    "current": "PR Review Fixes",
+    "current": "Integration and Sandbox Validation",
     "id": null,
     "total": 3
   },
@@ -18,8 +18,8 @@
     "max": 1
   },
   "session": {
-    "number": 4,
-    "started_at": "2026-01-23T14:10:14.277539"
+    "number": 2,
+    "started_at": "2026-01-29T12:24:07.975315"
   },
-  "last_update": "2026-01-23T14:25:27.936257"
+  "last_update": "2026-01-29T12:28:55.727481"
 }
